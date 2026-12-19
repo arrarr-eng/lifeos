@@ -17,7 +17,7 @@ const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, l = m % 10; return
 const wd = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 
 // ---------- справочники ----------
-const SPECIES = { dog: 'Собака', cat: 'Кошка', other: 'Другой питомец' }
+const SPECIES = { cat: 'Кошка', dog: 'Собака', other: 'Другой питомец' }
 const CARE = {
   dog: ['Утренняя прогулка', 'Вечерняя прогулка', 'Завтрак', 'Ужин', 'Свежая вода', 'Игра или тренировка'],
   cat: ['Завтрак', 'Ужин', 'Свежая вода', 'Лоток', 'Игра', 'Вычесать шерсть'],
@@ -34,7 +34,31 @@ const IDEAS = {
 
 // ---------- рисунки ----------
 const furs = ['#c98b4f', '#2b2622', '#e9e2d4', '#8a8f96', '#e0a253', '#7a4a2c']
+const coatText = c => { if (!c?.col) return ''; if (c.col === CAT_WHITE) return c.col; const w = c.white && c.white !== CAT_NO_WHITE ? c.white.split(' (')[0].toLowerCase() : ''; return [c.col, c.pat && c.pat !== CAT_SOLID ? c.pat.toLowerCase() : '', c.tone && c.tone !== CAT_NO_TONE ? c.tone.toLowerCase() : '', w].filter(Boolean).join(', ') }
+// Цвет шерсти для рисунка по названию окраса: первое совпадение по ключевому слову.
+const COAT_HEX = [[/голубо-крем/, '#8a8f96'], [/лилово-череп/, '#b9a9a6'], [/шоколадно-череп/, '#6b4226'], [/череп|торти/, '#2b2622'], [/бел|снежн/, '#f6f3ec'], [/серебр/, '#c9ccd1'], [/золот|персик/, '#dba45c'], [/чёрн|сил-|соболин|угольн/, '#2b2622'], [/голуб|блю|дымчат/, '#8a8f96'], [/лилов|лайлак|платин/, '#b9a9a6'], [/циннамон|соррель/, '#b5673a'], [/фавн|шампань|сепия/, '#d9b99a'], [/рыж|красн|ред-/, '#e0873a'], [/крем/, '#eed3a6'], [/шокол/, '#6b4226'], [/коричн|бронз|табач|дикий|натуральн/, '#a8794a']]
+function drawCat(p, big) {
+  const c = p.coat || {}, name = (c.col || '').toLowerCase(), all = (name + ' ' + (c.pat || '')).toLowerCase(), ink = '#1d1b16'
+  const f = c.col ? (COAT_HEX.find(x => x[0].test(name)) || [0, '#a8794a'])[1] : p.fur || '#c98b4f'
+  const point = /пойнт|линкс|минк/.test(all), tortie = /череп|торти|голубо-крем/.test(name), tabby = /табби|линкс|розетк|пятнист|мрамор|полосат|гризли/.test(all)
+  const white = c.white && !/^(без|колорпойнт)/i.test(c.white), much = white && !/немного|носочки|перчатк/i.test(c.white)
+  const face = point ? '#f1e6d3' : f, dark = ['#2b2622', '#6b4226'].includes(point ? '' : f), line = dark ? '#f4ead8' : ink, id = 'c' + uid()
+  const patch = /голубо|лилово/.test(name) ? '#eed3a6' : '#e0873a', eye = point ? '#7cc3ee' : '#d9ea4f'
+  const s = 'stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"'
+  return `<svg viewBox="0 ${big ? 0 : 10} 200 ${big ? 200 : 180}" aria-hidden="true"><defs><clipPath id="${id}"><ellipse cx="100" cy="100" rx="64" ry="58"/></clipPath></defs>
+  ${big ? `<path d="M48 202Q52 150 100 150Q148 150 152 202Z" fill="${face}" ${s}/>${white ? '<path d="M78 202Q82 160 100 156Q118 160 122 202Z" fill="#fff"/>' : ''}<rect x="64" y="160" width="72" height="11" rx="5" fill="#f2503c" ${s}/><circle cx="100" cy="178" r="8" fill="#e3f24c" stroke="${ink}" stroke-width="2"/>` : ''}
+  <path d="M40 70 46 18 86 48Z M160 70 154 18 114 48Z" fill="${f}" ${s}/><path d="M52 56 54 32 74 48Z M148 56 146 32 126 48Z" fill="#f3a9a0"/>
+  <ellipse cx="100" cy="100" rx="64" ry="58" fill="${face}" ${s}/><g clip-path="url(#${id})">
+  ${point ? `<ellipse cx="100" cy="108" rx="40" ry="34" fill="${f}" opacity=".9"/>` : ''}
+  ${tortie ? `<path d="M100 40Q120 70 104 100Q96 130 120 160L170 160 170 40Z" fill="${patch}"/>` : ''}
+  ${tabby ? `<path d="M100 42v22M86 46l3 18M114 46l-3 18M38 92l18 4M40 106l16-1M162 92l-18 4M160 106l-16-1" stroke="${dark ? '#000' : ink}" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" fill="none"/>` : ''}
+  ${white ? `<ellipse cx="100" cy="126" rx="32" ry="24" fill="#fff"/>${much ? '<path d="M100 44 122 120H78Z" fill="#fff"/>' : ''}` : ''}</g>
+  <ellipse cx="78" cy="96" rx="10" ry="9" fill="${eye}" stroke="${ink}" stroke-width="2.5"/><ellipse cx="122" cy="96" rx="10" ry="9" fill="${eye}" stroke="${ink}" stroke-width="2.5"/><ellipse cx="78" cy="96" rx="3" ry="7" fill="${ink}"/><ellipse cx="122" cy="96" rx="3" ry="7" fill="${ink}"/>
+  <path d="M93 114h14l-7 8Z" fill="#e56b6b"/><path d="M100 122v6M100 128q-8 6-14 2M100 128q8 6 14 2" stroke="${white || point && dark ? ink : line}" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M60 116 26 110M60 124 28 128M140 116 174 110M140 124 172 128" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/></svg>`
+}
 function drawPet(p, big) {
+  if (p?.species === 'cat') return drawCat(p, big)
   const f = p?.fur || furs[0], dark = '#1d1b16', s = p?.species || 'dog'
   const eye = `<circle cx="78" cy="96" r="${big ? 7 : 8}" fill="${dark}"/><circle cx="122" cy="96" r="${big ? 7 : 8}" fill="${dark}"/><circle cx="80" cy="93" r="2.4" fill="#fff"/><circle cx="124" cy="93" r="2.4" fill="#fff"/>`
   let body
@@ -52,7 +76,7 @@ const ava = p => p?.photo ? `<img class="ava" src="${esc(img(p.photo))}" alt="">
 
 // ---------- состояние и хранение ----------
 const LS = 'petos-v1'
-const blank = () => ({ v: 1, owner: { name: '' }, pets: [], cur: null, days: {}, health: [], moments: [], walking: null })
+const blank = () => ({ v: 1, owner: { name: '', phone: '', channel: 'sms', verified: false }, pets: [], cur: null, days: {}, health: [], moments: [], walking: null })
 let S = blank(), caps = {}, remote = null, saveTimer, route = 'today'
 const use = n => window.claude?.use ? Promise.race([window.claude.use(n).catch(() => null), new Promise(r => setTimeout(() => r(null), 12000))]) : Promise.resolve(null)
 
@@ -68,7 +92,7 @@ async function boot() {
     try { const s = await remote.get(); if (s.exists) loaded = JSON.parse(s.data().j) } catch { remote = null }
   }
   if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(LS) || 'null') } catch { } }
-  if (loaded && Array.isArray(loaded.pets)) S = { ...blank(), ...loaded }
+  if (loaded && Array.isArray(loaded.pets)) { S = { ...blank(), ...loaded }; S.owner = { ...blank().owner, ...S.owner } }
   $('#foot').textContent = remote ? 'Данные сохраняются в твоём аккаунте Claude и видны только тебе.' : 'Данные хранятся в этом браузере. Чтобы они не потерялись, время от времени сохраняй копию в профиле.'
   render()
 }
@@ -191,55 +215,102 @@ function viewTogether() {
 
 function viewPet() {
   const p = pet()
-  main.innerHTML = hero(p, esc(p.name), [SPECIES[p.species], p.breed, p.sex === 'f' ? 'девочка' : p.sex === 'm' ? 'мальчик' : '', p.birth ? 'день рождения ' + fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).map(esc).join(' · ')) + `<div class="wrap grid">
-  <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
+  main.innerHTML = hero(p, esc(p.name), [SPECIES[p.species], p.breed, p.color, p.sex === 'f' ? 'девочка' : p.sex === 'm' ? 'мальчик' : ''].filter(Boolean).map(esc).join(' · ')) + `<div class="wrap grid">
+  <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
     <div class="row"><button class="btn" data-act="editPet">Изменить</button><button class="btn ghost" data-act="photo">${p.photo ? 'Сменить фото' : 'Добавить фото'}</button></div></div>
-  <div class="card"><h2>Хозяин</h2><form id="ownerForm" class="row"><input id="ownerName" maxlength="40" placeholder="Как тебя зовут" value="${esc(S.owner.name)}" style="flex:1"><button class="btn">Сохранить</button></form>
+  <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
     <small>Питомцев в PetOS: ${S.pets.length}. Переключайся между ними вверху экрана.</small></div>
   <div class="card"><h2>Данные</h2><p>Скачай копию, чтобы перенести данные на другое устройство или потом подключить к Life OS.</p>
     <div class="row"><button class="btn" data-act="backup">Сохранить копию</button><button class="btn ghost" data-act="restore">Восстановить из копии</button></div>
-    <button class="link" data-act="delPet" style="justify-self:start">Удалить ${esc(p.name)} из PetOS</button></div>
+    <button class="link" data-act="delPet" style="justify-self:start">Удалить питомца из PetOS</button></div>
   </div>`
+}
+
+const CHANNELS = { sms: 'СМС', telegram: 'Telegram' }
+const ownerFields = o => `<label>Имя владельца<input id="oName" maxlength="40" required autocomplete="name" value="${esc(o.name)}"></label>
+  <div class="two"><label>Телефон владельца<input id="oPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required pattern="\\+?[0-9 \\(\\)\\-]{10,20}" placeholder="+7 900 000-00-00" value="${esc(o.phone)}"></label>
+  <label>Куда присылать уведомления<select id="oCh">${Object.entries(CHANNELS).map(([k, v]) => `<option value="${k}" ${o.channel === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+  <small>Номер пока не подтверждён: код по СМС или в Telegram и сами уведомления заработают, когда к PetOS подключат сервер рассылки. Сейчас номер просто сохраняется в профиле.</small>`
+function readOwner() { const phone = $('#oPhone').value.trim(); if (phone !== S.owner.phone) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }) }
+
+// Поля питомца: общие для регистрации и профиля. Порода и окрас перерисовываются при смене вида и породы.
+function petFields(p, full) {
+  return `<div class="two"><label>Кто это<select id="pSpecies">${Object.entries(SPECIES).filter(([k]) => k !== 'other' || p.species === 'other').map(([k, v]) => `<option value="${k}" ${p.species === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label>Кличка<input id="pName" required maxlength="30" value="${esc(p.name)}"></label></div>
+  <div id="breedBox" class="stack"></div><div id="coatBox" class="stack"></div>
+  <div class="two"><label>Дата рождения<input id="pBirth" type="date" required max="${today()}" value="${esc(p.birth)}"><small>Если точной нет, укажи примерную</small></label>
+  <label>Пол<select id="pSex"><option value="">Не указан</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Мальчик</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Девочка</option></select></label></div>
+  <div class="two"><label>Номер чипа<input id="pChip" inputmode="numeric" maxlength="30" placeholder="15 цифр, если есть" value="${esc(p.chip)}"></label><label>Ветклиника: телефон или сайт<input id="pVet" maxlength="80" value="${esc(p.vet)}"></label></div>
+  ${full ? `<label>Особенности, аллергии, корм<textarea id="pNotes" maxlength="500">${esc(p.notes)}</textarea></label>` : ''}`
+}
+function wirePet(p, onChange) {
+  const names = Object.keys(CAT_BREEDS).filter(b => b !== CAT_NONE && b !== CAT_OTHER).sort((a, b) => a.localeCompare(b, 'ru'))
+  const known = p.species === 'cat' && p.breed && CAT_BREEDS[p.breed]
+  let breed = p.species !== 'cat' ? p.breed || '' : known ? p.breed : p.breed ? CAT_OTHER : '', other = known ? '' : p.breed || '', fur = p.fur || furs[0]
+  const coat = { ...(p.coat || {}) }
+  const species = () => $('#pSpecies').value
+  const LABELS = [['col', 'Окрас'], ['pat', 'Рисунок'], ['tone', 'Подтон'], ['white', 'Белые пятна']]
+  const draft = () => ({ species: species(), fur, coat: species() === 'cat' && coat.col ? coat : null })
+  function drawBreed() {
+    $('#breedBox').innerHTML = species() === 'cat'
+      ? `<label>Порода<select id="pBreed" required><option value="">Выбери породу</option><option ${breed === CAT_NONE ? 'selected' : ''}>${CAT_NONE}</option>${names.map(b => `<option ${breed === b ? 'selected' : ''}>${b}</option>`).join('')}<option ${breed === CAT_OTHER ? 'selected' : ''}>${CAT_OTHER}</option></select></label>${breed === CAT_OTHER ? `<label>Название породы<input id="pBreedOther" maxlength="40" required value="${esc(other)}"></label>` : ''}`
+      : `<label>Порода<input id="pBreed" maxlength="40" value="${esc(CAT_BREEDS[breed] ? '' : breed)}"></label>`
+  }
+  function drawCoat(focus) {
+    const spec = species() === 'cat' ? CAT_BREEDS[breed] : null, el = $('#coatBox')
+    if (species() !== 'cat') { el.innerHTML = `<label>Окрас на рисунке<div class="row">${furs.map(f => `<button type="button" class="ava" style="background:${f};width:40px;height:40px;${fur === f ? 'outline:3px solid var(--coral)' : ''}" aria-label="Окрас" data-fur="${f}"></button>`).join('')}</div></label>`; return onChange?.(draft()) }
+    if (!spec) { el.innerHTML = '<small>Сначала выбери породу — от неё зависит список окрасов.</small>'; return onChange?.(draft()) }
+    for (const [k] of LABELS) { const list = spec[k]; if (!list) delete coat[k]; else if (!list.includes(coat[k])) coat[k] = list.length === 1 || k !== 'col' ? list[0] : '' }
+    const white = coat.col === CAT_WHITE, shown = LABELS.filter(([k]) => spec[k] && (k === 'col' || !white))
+    const fixed = shown.filter(([k]) => spec[k].length === 1).map(([k]) => spec[k][0])
+    el.innerHTML = `<div class="two wide">${shown.filter(([k]) => spec[k].length > 1).map(([k, t]) => `<label>${t}<select id="coat-${k}" data-coat="${k}" ${k === 'col' ? 'required' : ''}>${k === 'col' ? '<option value="">Выбери окрас</option>' : ''}${spec[k].map(v => `<option ${coat[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}</div>
+    ${fixed.length ? `<small>У породы «${esc(breed)}» ${fixed.length === shown.length ? 'один окрас' : 'всегда'}: ${esc(fixed.join(', ').toLowerCase())}.</small>` : ''}
+    ${breed === CAT_NONE || breed === CAT_OTHER ? '<small>Доступны все окрасы, которые встречаются у домашних кошек: цвет, рисунок, подтон и белые пятна выбираются отдельно.</small>' : ''}`
+    if (focus) $('#' + focus)?.focus()
+    onChange?.(draft())
+  }
+  drawBreed(); drawCoat()
+  $('#pSpecies').onchange = () => { breed = ''; drawBreed(); drawCoat() }
+  $('#breedBox').addEventListener('change', e => { if (e.target.id !== 'pBreed') return; if (species() === 'cat') { breed = e.target.value; drawBreed(); drawCoat(); $('#pBreed').focus() } })
+  $('#breedBox').addEventListener('input', e => { if (e.target.id === 'pBreedOther') other = e.target.value; else if (species() !== 'cat') breed = e.target.value })
+  $('#coatBox').addEventListener('change', e => { const k = e.target.dataset.coat; if (k) { coat[k] = e.target.value; drawCoat(e.target.id) } })
+  $('#coatBox').addEventListener('click', e => { const b = e.target.closest('[data-fur]'); if (b) { fur = b.dataset.fur; drawCoat() } })
+  // Собирает значения формы в объект питомца
+  return () => {
+    const sp = species(), cat = sp === 'cat', white = coat.col === CAT_WHITE
+    const c = cat && coat.col ? Object.fromEntries(Object.entries(coat).filter(([k]) => k === 'col' || !white)) : null
+    const out = { name: $('#pName').value.trim(), species: sp, sex: $('#pSex').value, birth: $('#pBirth').value, chip: $('#pChip').value.trim(), vet: $('#pVet').value.trim(), fur,
+      breed: cat ? (breed === CAT_OTHER ? other.trim() : breed) : $('#pBreed').value.trim(), coat: c, color: coatText(c) }
+    if ($('#pNotes')) out.notes = $('#pNotes').value.trim()
+    return out
+  }
+}
+function applyPet(p, data) {
+  if (!p.care?.length || (data.species !== p.species && p.care.join() === CARE[p.species].join())) p.care = [...CARE[data.species]]
+  Object.assign(p, data)
 }
 
 function welcome() {
   $('#nav').hidden = true; $('#pets').innerHTML = ''
-  const draft = { species: 'dog' }
-  main.innerHTML = `<section class="welcome"><div class="wrap heroIn"><div class="heroText"><h1>Уход за питомцем без забытых дел</h1><p>Прогулки, кормления, прививки и общие моменты — в одном месте. Начнём со знакомства.</p>
-  <form id="first"><label>Как тебя зовут<input id="wOwner" maxlength="40" required autocomplete="given-name"></label>
-  <label>Кличка питомца<input id="wName" maxlength="30" required></label>
-  <label>Кто это<select id="wSpecies">${Object.entries(SPECIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-  <button class="btn main">Начать</button></form></div><div class="portrait" id="wPic">${drawPet(draft, true)}</div></div></section>`
-  $('#wSpecies').onchange = e => { $('#wPic').innerHTML = drawPet({ species: e.target.value }, true) }
+  const p = { id: uid(), name: '', species: 'cat', care: [], weights: [] }
+  main.innerHTML = `<section class="welcome"><div class="wrap heroIn"><div class="heroText"><h1>Уход за питомцем без забытых дел</h1><p>Кормления, прививки, вес и общие моменты — в одном месте. Начнём со знакомства.</p>
+  <form id="first"><h2>Владелец</h2>${ownerFields(S.owner)}<h2>Питомец</h2>${petFields(p)}<button class="btn main">Зарегистрировать</button></form></div><div class="portrait" id="wPic"></div></div></section>`
+  const read = wirePet(p, d => { $('#wPic').innerHTML = drawPet(d, true) })
   $('#first').onsubmit = e => {
     e.preventDefault()
-    const sp = $('#wSpecies').value
-    S.owner.name = $('#wOwner').value.trim()
-    const p = { id: uid(), name: $('#wName').value.trim(), species: sp, fur: furs[0], care: [...CARE[sp]], weights: [] }
-    S.pets.push(p); S.cur = p.id; route = 'today'; commit(); editPet(true)
+    readOwner(); applyPet(p, read())
+    S.pets.push(p); S.cur = p.id; route = 'today'; commit(); scrollTo(0, 0); toast('Добро пожаловать в PetOS')
   }
 }
 
 // ---------- формы ----------
 function editPet(isNew) {
-  const p = isNew === 'add' ? { id: uid(), name: '', species: 'dog', fur: furs[0], care: [], weights: [] } : pet()
-  open(isNew === 'add' ? 'Новый питомец' : isNew ? 'Ещё немного о питомце' : 'Профиль · ' + esc(p.name), `<form id="petForm">
-  <label>Кличка<input id="pName" required maxlength="30" value="${esc(p.name)}"></label>
-  <div class="two"><label>Вид<select id="pSpecies">${Object.entries(SPECIES).map(([k, v]) => `<option value="${k}" ${p.species === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-  <label>Пол<select id="pSex"><option value="">Не указан</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Мальчик</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Девочка</option></select></label></div>
-  <div class="two"><label>Порода<input id="pBreed" maxlength="40" value="${esc(p.breed)}"></label><label>Дата рождения<input id="pBirth" type="date" max="${today()}" value="${esc(p.birth)}"></label></div>
-  <label>Окрас на рисунке<div class="row">${furs.map(f => `<button type="button" class="ava" style="background:${f};width:40px;height:40px;${p.fur === f ? 'outline:3px solid var(--coral)' : ''}" aria-label="Окрас" data-fur="${f}"></button>`).join('')}</div></label>
-  <div class="two"><label>Номер чипа<input id="pChip" maxlength="30" value="${esc(p.chip)}"></label><label>Ветклиника и телефон<input id="pVet" maxlength="80" value="${esc(p.vet)}"></label></div>
-  <label>Особенности, аллергии, корм<textarea id="pNotes" maxlength="500">${esc(p.notes)}</textarea></label>
-  <button class="btn main">Сохранить</button></form>`)
-  let fur = p.fur
-  boxBody.querySelectorAll('[data-fur]').forEach(b => b.onclick = () => { fur = b.dataset.fur; boxBody.querySelectorAll('[data-fur]').forEach(x => x.style.outline = x === b ? '3px solid var(--coral)' : '') })
+  const p = isNew === 'add' ? { id: uid(), name: '', species: 'cat', care: [], weights: [] } : pet()
+  open(isNew === 'add' ? 'Новый питомец' : 'Профиль · ' + esc(p.name), `<form id="petForm">${petFields(p, true)}<button class="btn main">Сохранить</button></form>`)
+  const read = wirePet(p)
   $('#petForm').onsubmit = e => {
     e.preventDefault()
-    const sp = $('#pSpecies').value
-    if (isNew === 'add' || (!p.care.length)) p.care = [...CARE[sp]]
-    else if (sp !== p.species && p.care.join() === CARE[p.species].join()) p.care = [...CARE[sp]]
-    Object.assign(p, { name: $('#pName').value.trim(), species: sp, sex: $('#pSex').value, breed: $('#pBreed').value.trim(), birth: $('#pBirth').value, fur, chip: $('#pChip').value.trim(), vet: $('#pVet').value.trim(), notes: $('#pNotes').value.trim() })
+    applyPet(p, read())
     if (isNew === 'add') { S.pets.push(p); S.cur = p.id; route = 'today' }
     box.close(); commit(); toast('Сохранено')
   }
@@ -339,7 +410,7 @@ function ask() {
     e.preventDefault()
     const q = $('#aQ').value.trim(), out = $('#aOut'); if (!q) return
     out.innerHTML = '<p class="muted">Claude думает…</p>'
-    const w = lastWeight(p), ctx = `Питомец: ${SPECIES[p.species]}${p.breed ? ', порода ' + p.breed : ''}${p.sex ? ', ' + (p.sex === 'f' ? 'девочка' : 'мальчик') : ''}${p.birth ? ', возраст ' + ageText(p.birth) : ''}${w ? ', вес ' + w.kg + ' кг' : ''}${p.notes ? '. Особенности: ' + p.notes : ''}.`
+    const w = lastWeight(p), ctx = `Питомец: ${SPECIES[p.species]}${p.breed ? ', порода: ' + p.breed : ''}${p.color ? ', окрас: ' + p.color : ''}${p.sex ? ', ' + (p.sex === 'f' ? 'девочка' : 'мальчик') : ''}${p.birth ? ', возраст ' + ageText(p.birth) : ''}${w ? ', вес ' + w.kg + ' кг' : ''}${p.notes ? '. Особенности: ' + p.notes : ''}.`
     try {
       const r = await caps.sample.json(`Ты заботливый помощник хозяина домашнего животного. ${ctx}\nВопрос хозяина: ${q}\nОтветь по-русски, коротко и практично, 3–8 предложений, без markdown. Ты не ветеринар и не ставишь диагнозов. Если вопрос описывает симптомы, при которых нужно срочно к врачу (отравление, кровь, судороги, затруднённое дыхание, вздутие живота, отказ от еды и воды дольше суток, травма), поставь urgent=true. Ответь только JSON {"answer":"текст","urgent":false}.`, { modelTier: 'default' })
       out.innerHTML = ''
@@ -363,7 +434,7 @@ function ics() {
 function restore() {
   open('Восстановить из копии', `<p>Текущие данные PetOS заменятся данными из файла.</p><input type="file" accept=".json,application/json" id="rf"><small id="rMsg"></small>`)
   $('#rf').onchange = async e => {
-    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; box.close(); commit(); toast('Данные восстановлены') }
+    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; S.owner = { ...blank().owner, ...S.owner }; box.close(); commit(); toast('Данные восстановлены') }
     catch { $('#rMsg').textContent = 'Это не похоже на копию PetOS.' }
   }
 }
@@ -398,7 +469,7 @@ document.addEventListener('click', e => {
 })
 document.addEventListener('submit', e => {
   if (e.target.id !== 'ownerForm') return
-  e.preventDefault(); S.owner.name = $('#ownerName').value.trim(); commit(); toast('Сохранено')
+  e.preventDefault(); readOwner(); commit(); toast('Сохранено')
 })
 addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r && r !== route) { route = r; render() } })
 addEventListener('claude:export', e => e.detail?.setRows?.('#main', S.moments.map(m => ({ Дата: m.d, Питомец: S.pets.find(p => p.id === m.pet)?.name || '', Момент: m.text }))))

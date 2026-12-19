@@ -153,3 +153,11 @@ dialog h2{margin-bottom:14px;padding-right:40px}
 }
 @media(max-width:380px){nav button{padding:8px 9px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+label small{font-weight:400}
+.welcome .heroIn{align-items:start}
+.welcome .portrait{position:sticky;top:20px;align-self:start;border-radius:50%}
+.welcome form h2{margin-top:6px}
+@media(max-width:760px){.welcome .portrait{position:static;order:-1;width:min(60%,220px)}}
+.two{align-items:start}
+.two.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
