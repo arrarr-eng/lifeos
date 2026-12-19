@@ -10,13 +10,13 @@ const previews=[
 let weatherCache,requestTime=0
 function studio(){
 let dashboard=$('.dashboard'),left=dashboard.firstElementChild,right=$('.right'),ideaPanel=$('.dashboard .tint'),habitPanel=right.lastElementChild
-let saved=closet.saved[key],items=saved?saved.ids.map(findItem).filter(Boolean):[[2,4,10,12,14],[0,5,8,12,14],[3,7,9,13,15]][db.person.style??1].map(i=>samples[i])
+let saved=closet.saved[key],items=saved?saved.ids.map(findItem).filter(Boolean):closet.items.length?[]:[[2,4,10,12,14],[0,5,8,12,14],[3,7,9,13,15]][db.person.style??1].map(i=>samples[i])
 let model=document.createElement('div')
 model.className='model'
 model.innerHTML=`<div class="halo"></div><img id="portrait" src="avatar.webp" alt="Демонстрационный аватар"><button class="editModel" onclick="avatarBox()">${ic('pen')} <span>Аватар</span></button>`
 dashboard.insertBefore(model,right)
 left.insertAdjacentHTML('afterbegin','<div id="sky" class="card">Загружаю прогноз…</div>')
-right.insertAdjacentHTML('afterbegin',`<div class="card daylook"><div class="row"><h2>Образ дня</h2>${ic('dress')}</div><small>${fmt(key)} · ${!saved||saved.demo?'Демо':'Мой гардероб'}</small><div class="rack">${items.map(photo).join('')}</div><button class="soft" onclick="styleDay()">${saved?'Открыть образ':'Подобрать образ'}</button></div>`)
+right.insertAdjacentHTML('afterbegin',`<div class="card daylook"><div class="row"><h2>Образ дня</h2>${ic('dress')}</div><small>${fmt(key)} · ${saved?.demo||!saved&&!closet.items.length?'Демо':'Мой гардероб'}</small><div class="rack">${items.map(photo).join('')||'Выбери образ из своих вещей с учётом планов и погоды.'}</div><button class="soft" onclick="styleDay()">${saved?'Открыть образ':'Подобрать образ'}</button></div>`)
 dashboard.insertAdjacentHTML('afterend','<div class="grid extras"><div class="right"></div></div>')
 $('.extras .right').append(habitPanel);$('.extras').append(ideaPanel)
 main.insertAdjacentHTML('beforeend',`<div id="modules" class="card"><h2>Что добавить в Life OS?</h2><p>Демонстрации будущих модулей. Твой выбор сохранится в аккаунте.</p><div class="modules">${previews.map(([name,ru],i)=>`<button onclick="previewModule(${i})"><span>${name} ${db.wishes?.includes(i)?'♡':''}</span>${ru}</button>`).join('')}</div></div>`)
@@ -24,9 +24,9 @@ if(db.avatar)picture('portrait').then(src=>{if(src&&$('#portrait')){$('#portrait
 paint();sky()
 }
 function styleDay(){
-wearDate=key;view=0;demo=closet.saved[key]?.demo??!closet.items.length;lockId=forecast='';context=temp=0;wet=false
+wearDate=key;view=0;demo=closet.saved[key]?.demo??!closet.items.length;lockId=forecast='';context=temp=0;wet=false;autoWeather=true;weatherAttempt='';weatherToken++
 let w=conditions(key)
-if(w){temp=w.low<=5?1:w.low<=16?2:3;wet=w.rain>=50;forecast=' · '+esc(cityName())+', по ощущениям '+w.low+'…'+w.high+' °C · <small>прогноз · Claude</small>'}
+if(w&&Date.now()-requestTime<1800000){applyForecast(w);weatherAttempt=db.person.city+':'+key}
 go(4);if(closet.saved[key])historyBox()
 }
 function avatarBox(){
@@ -38,9 +38,9 @@ function conditions(k){let i=weatherCache?.time.indexOf(k)??-1;if(i<0||weatherCa
 return {low:Math.round(weatherCache.apparent_temperature_min[i]),high:Math.round(weatherCache.apparent_temperature_max[i]),rain:weatherCache.precipitation_probability_max[i]}}
 async function sky(){if(!db.person.city){$('#sky').innerHTML='Погода<button class="soft" onclick="introduce()">Выбрать город</button>';return}
 try{
-if(!weatherCache||Date.now()-requestTime>1800000){let res=await fetch(forecastURL(),{signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();weatherCache=(await res.json()).daily;requestTime=Date.now()}
+if(!weatherCache||Date.now()-requestTime>1800000){let res=await fetch(await forecastURL(),{signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();weatherCache=(await res.json()).daily;requestTime=Date.now()}
 let w=conditions(key);if(!$('#sky'))return
-$('#sky').innerHTML=w?`<div><div>${esc(cityName())} · ${fmt(key)}</div><h2>${w.low}° … ${w.high}°</h2><small>По ощущениям · Осадки ${w.rain??'—'}%</small></div><div class="meteo"><svg viewBox="0 0 64 48" fill="none" stroke="white" stroke-width="2.4"><circle cx="40" cy="17" r="13" fill="#ffdbc5aa"/><path d="M13 38a9 9 0 0 1 0-18 14 14 0 0 1 27-1 10 10 0 1 1 3 19Z" fill="#f3d9e8"/>${w.rain>=50?'<path d="M16 41l-3 6m14-6-3 6m14-6-3 6"/>':''}</svg><small>прогноз · Claude</small></div>`:'На эту дату прогноза пока нет.'
+$('#sky').innerHTML=w?`<div><div>${esc(cityName())} · ${fmt(key)}</div><h2>${w.low}° … ${w.high}°</h2><small>По ощущениям · Осадки ${w.rain??'—'}%</small></div><div class="meteo"><svg viewBox="0 0 64 48" fill="none" stroke="white" stroke-width="2.4"><circle cx="40" cy="17" r="13" fill="#ffdbc5aa"/><path d="M13 38a9 9 0 0 1 0-18 14 14 0 0 1 27-1 10 10 0 1 1 3 19Z" fill="#f3d9e8"/>${w.rain>=50?'<path d="M16 41l-3 6m14-6-3 6m14-6-3 6"/>':''}</svg><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>`:'На эту дату прогноза пока нет.'
 }catch{if($('#sky'))$('#sky').innerHTML='Прогноз недоступен<button class="soft" onclick="sky()">Повторить</button>'}}
 function previewModule(i,show=false){
 let [name,ru,intro,btn,result]=previews[i]

@@ -12,7 +12,7 @@ const W_GROUPS = [
   ['Аксессуары', 6, ['Солнцезащитные очки', 'Очки', 'Шляпа', 'Кепка', 'Шапка', 'Берет', 'Платок', 'Аксессуар для волос', 'Часы', 'Ожерелье', 'Серьги', 'Кольцо', 'Браслет', 'Другие украшения', 'Ремень', 'Шарф', 'Перчатки', 'Галстук', 'Разное']],
   ['Бельё и прочее', 7, ['Купальник', 'Бюстгальтер', 'Нижнее бельё', 'Носки', 'Колготки', 'Домашняя одежда']]
 ]
-const W_SUBCAT = {}
+const W_SUBCAT = Object.create(null)
 for (const [, cat, subs] of W_GROUPS) for (const s of subs) W_SUBCAT[s] = cat
 
 // Цвета: название, hex для проверки по палитре, группа оттенков (tones из looks.js), фон для узоров.
@@ -65,15 +65,15 @@ function addPiece() {
   openBox('Новая вещь', `<button class="wDrop" id="wPick">${ic('dress')}<b>Выбрать фото</b><small>Одно или несколько. Лучше всего — вещь на светлом фоне.</small></button>
 <input hidden type="file" id="wFiles" accept="image/*" multiple>
 <label>Ссылка на вещь<input type="url" id="wUrl" inputmode="url" placeholder="https://"></label>
-<small>Есть и ссылка, и фото? Сначала вставь ссылку, потом выбери фото. По ссылке Claude ищет название, бренд и цену в интернете. Картинку с сайта загрузить нельзя — добавь снимок или скриншот товара.</small>
+${(aiAvailable||webSearchAvailable)?'<label><input id="wAI" type="checkbox"> Разрешить отправку фото или публичной ссылки в OpenAI для распознавания</label>':''}<small>Есть и ссылка, и фото? Сначала вставь ссылку, потом выбери фото. Ссылка сохранится в карточке. При подключённом веб-поиске можно попытаться найти название, бренд и цену. Не добавляй приватные ссылки с токенами. Картинку с сайта загрузить нельзя — добавь снимок или скриншот товара.</small>
 <small id="wMsg" role="status"></small>
 <button class="primary" id="wGo">Добавить по ссылке</button>
 <div class="row wAlt"><button class="soft" onclick="wBlank()">Заполнить вручную</button><button class="soft" onclick="gridImport()">Скриншот сетки Fits</button></div>`)
   const url = () => $('#wUrl').value.trim()
   const bad = () => { if (url() && !urlOk(url())) { $('#wMsg').textContent = 'Проверь ссылку: она должна начинаться с https://'; return true } }
   $('#wPick').onclick = () => { if (!bad()) $('#wFiles').click() }
-  $('#wFiles').onchange = e => { if (e.target.files.length) wAdd([...e.target.files], url()) }
-  $('#wGo').onclick = () => { if (bad()) return; if (!url()) return $('#wMsg').textContent = 'Вставь ссылку или выбери фото.'; wAdd([], url()) }
+  $('#wFiles').onchange = e => { if (e.target.files.length) wAdd([...e.target.files], url(), $('#wAI')?.checked) }
+  $('#wGo').onclick = () => { if (bad()) return; if (!url()) return $('#wMsg').textContent = 'Вставь ссылку или выбери фото.'; wAdd([], url(), $('#wAI')?.checked) }
 }
 
 function wBlank() {
@@ -82,7 +82,7 @@ function wBlank() {
 }
 function wNew(extra) { return { id: crypto.randomUUID(), name: 'Новая вещь', cat: 7, tone: 0, ctx: 0, temp: 0, status: 0, added: today(), ...extra } }
 
-async function wAdd(files, url) {
+async function wAdd(files, url, useAI=false) {
   files = files.slice(0, 10)
   const jobs = files.length ? files : [null], made = []
   let failed = 0
@@ -103,7 +103,7 @@ async function wAdd(files, url) {
     }
     closet.items.push(item); demo = false; made.push(item); syncState()
     stage((file ? 'Определяю вещь, цвет и материал' : 'Ищу вещь по ссылке') + count)
-    const info = await wRecognize(blob, item.url)
+    const info = useAI ? await wRecognize(blob, item.url) : null
     wApply(item, info)
     if (!info && file) await wLocalColor(item, file)
     syncState()
@@ -125,7 +125,7 @@ async function wRecognize(blob, url) {
 Сезоны: ${W_SEASONS.join(', ')}.`
   const shape = `"name":"короткое название по-русски, 2–4 слова, первое слово с заглавной буквы","category":"одно значение из списка категорий","colors":["1–2 значения из списка цветов, основной первым"],"hex":"#rrggbb основного цвета вещи","materials":["0–2 значения из списка материалов"],"seasons":["когда это носят, значения из списка сезонов"],"brand":"бренд или пустая строка"`
   const out = {}
-  if (blob && lim?.images !== false) {
+  if (blob && lim?.images === true) {
     try {
       const r = await s.json(`На фото вещь для гардероба: одежда, обувь или аксессуар. Если вещей несколько, опиши самую заметную. Материал называй, только если он уверенно виден, бренд — только если виден логотип или надпись. Ответь только JSON без пояснений: {${shape}}.
 ${lists}`, { images: [blob], modelTier: 'default' })
@@ -134,13 +134,14 @@ ${lists}`, { images: [blob], modelTier: 'default' })
   }
   if (url && lim?.webSearch) {
     try {
-      const r = await s.json(`Найди в интернете страницу товара по ссылке ${url}. Это вещь для гардероба. Ничего не выдумывай: чего нет на странице или в результатах поиска, оставь пустым. Если товар найти не удалось, верни {"found":false}. Иначе ответь только JSON без пояснений: {"found":true,${shape},"price":"цена с валютой, как на сайте, или пустая строка"}.
+      const publicURL=new URL(url);publicURL.search='';publicURL.hash='';if(publicURL.protocol!=='https:'||publicURL.username||publicURL.password)throw Error('link');
+      const r = await s.json(`Найди в интернете страницу товара по ссылке ${publicURL.href}. Это вещь для гардероба. Ничего не выдумывай: чего нет на странице или в результатах поиска, оставь пустым. Если товар найти не удалось, верни {"found":false}. Иначе ответь только JSON без пояснений: {"found":true,${shape},"price":"цена с валютой, как на сайте, или пустая строка"}.
 ${lists}`, { webSearch: true, modelTier: 'default' })
       if (r?.found) {
         // Цвет по фото точнее описания на сайте; название, бренд и цена — наоборот.
         for (const k of ['name', 'brand', 'price']) if (r[k]) out[k] = r[k]
         for (const k of ['category', 'colors', 'hex', 'materials', 'seasons']) if (out[k] == null || out[k].length === 0) out[k] = r[k]
-        out.source = out.source || 'link'
+        out.source = out.source || 'link'; out.sources=r.sources
       } else if (!out.source) out.missed = true
     } catch { }
   }
@@ -154,7 +155,7 @@ function wApply(item, info) {
   const list = v => Array.isArray(v) ? v.filter(s => typeof s === 'string') : []
   if (info.missed) { item.auto = 'missed'; return }
   if (text(info.name, 90)) item.name = text(info.name, 90)
-  if (info.category in W_SUBCAT) { item.sub = info.category; item.cat = W_SUBCAT[info.category] }
+  if (Object.hasOwn(W_SUBCAT, info.category)) { item.sub = info.category; item.cat = W_SUBCAT[info.category] }
   const colors = list(info.colors).filter(wColor).slice(0, 3)
   if (colors.length) { item.colors = colors; item.tone = wColor(colors[0])[2]; item.hex = wColor(colors[0])[1] }
   if (/^#[0-9a-f]{6}$/i.test(info.hex || '')) item.hex = info.hex.toLowerCase()
@@ -165,6 +166,7 @@ function wApply(item, info) {
   if (text(info.brand, 60)) item.brand = text(info.brand, 60)
   if (text(info.price, 40)) item.price = text(info.price, 40)
   item.auto = info.source
+  if(Array.isArray(info.sources))item.sources=info.sources.filter(x=>typeof x==='string'&&urlOk(x)).slice(0,4)
 }
 
 // Без Claude определяем хотя бы цвет: средний по центру кадра, ближайший из списка.
@@ -204,13 +206,17 @@ ${row('season', 'Сезон', esc(seasons.map(i => W_SEASONS[i]).join(' · ') ||
 <label>Бренд<input id="wBrand" maxlength="60" value="${esc(x.brand || '')}" placeholder="Добавить бренд"></label>
 <label>Теги<input id="wTags" maxlength="120" value="${esc((x.tags || []).join(', '))}" placeholder="Через запятую: офис, отпуск"></label>
 <label>Ссылка<input type="url" id="wLink" inputmode="url" value="${esc(x.url || '')}" placeholder="https://"></label>
-<div class="wTwo"><label>Цена<input id="wPrice" maxlength="40" value="${esc(x.price || '')}" placeholder="12 990 ₽"></label><label>Дата покупки<input type="date" id="wBought" value="${esc(x.bought || '')}"></label></div>
+<div class="wTwo"><label>Цена<input id="wPrice" maxlength="40" value="${esc(x.price || '')}" placeholder="12 990 ₽"></label><label>Дата покупки<input type="date" id="wBought" value="${esc(x.bought || x.boughtOn || '')}"></label></div>
 <label>Заметка<textarea id="wMemo" maxlength="600" placeholder="Добавить заметку…">${esc(x.memo || '')}</textarea></label>
 </div>
 ${x.url && urlOk(x.url) ? storeLink(x.url, 'Открыть страницу товара') : ''}
+${x.sources?.length?'<small>Источники поиска: '+x.sources.map((link,i)=>storeLink(link,'Источник '+(i+1))).join(' · ')+'</small>':''}
 <details class="wMore"><summary>Для подбора образов</summary><div class="stack">
-<div class="fields">${field('Для чего', 'wCtx', contexts, x.ctx)}${field('Состояние', 'wStatus', cond, x.status)}</div>
+<div class="fields">${field('Состояние', 'wStatus', cond, x.status)}${field('Осадки','wRain',['Не указано','Беречь от дождя','Подходит для дождя'],x.rain||0)}</div>
+<fieldset class="wardrobeContexts"><legend>Куда подходит вещь</legend>${contexts.map((label,i)=>`<label><input type="checkbox" name="wearContext" value="${i}" ${garmentContexts(x).includes(i)?'checked':''}> ${label}</label>`).join('')}</fieldset>
 ${field('Крой', 'wCut', cuts, x.cut || 0)}
+<label>Проверить состояние<input type="date" id="wReview" value="${esc(x.reviewOn||'')}"></label>
+<small>Носила: ${wearStats(x,closet.worn).count} раз${wearStats(x,closet.worn).last?' · '+fmt(wearStats(x,closet.worn).last):''}</small>
 ${hexField(x)}
 </div></details>
 <small id="wWarn" role="status"></small>
@@ -222,7 +228,8 @@ ${hexField(x)}
   $('#wName').onchange = e => { const v = e.target.value.trim(); if (v) { x.name = v; edited() } else e.target.value = x.name }
   bind('#wBrand', 'brand'); bind('#wPrice', 'price'); bind('#wBought', 'bought'); bind('#wMemo', 'memo')
   bind('#wTags', 'tags', v => [...new Set(v.split(',').map(t => t.trim()).filter(Boolean))].slice(0, 12))
-  bind('#wCtx', 'ctx', Number); bind('#wStatus', 'status', Number); bind('#wCut', 'cut', Number)
+  bind('#wRain', 'rain', Number); bind('#wReview','reviewOn');
+  document.querySelectorAll('input[name=wearContext]').forEach(e=>e.onchange=()=>{if(e.checked)document.querySelectorAll('input[name=wearContext]').forEach(o=>{if(o!==e&&(+e.value===0||+o.value===0))o.checked=false});x.contexts=[...document.querySelectorAll('input[name=wearContext]:checked')].map(e=>+e.value);if(!x.contexts.length)x.contexts=[0];x.ctx=x.contexts[0];edited()}); bind('#wStatus', 'status', Number); bind('#wCut', 'cut', Number)
   $('#wLink').onchange = e => {
     const v = e.target.value.trim()
     if (v && !urlOk(v)) return $('#wWarn').textContent = 'Ссылка должна начинаться с https://'
@@ -242,7 +249,7 @@ ${hexField(x)}
   }
   $('#wLook').onclick = () => {
     if (x.cat === 7) return $('#wWarn').textContent = 'Эта категория не участвует в образах.'
-    lockId = id; demo = false; context = temp = 0; version++; modal.close(); switchView(0); notify('Образы собраны вокруг этой вещи')
+    lockId = id; demo = false; version++; modal.close(); switchView(0); notify('Образы собраны вокруг этой вещи')
   }
   $('#wDel').onclick = () => openBox('Удалить вещь?', `<p>${esc(x.name)}</p><button class="primary" onclick="dropPiece('${id}')">Удалить из гардероба</button><button class="soft" onclick="piece('${id}')">Оставить</button>`)
 }
@@ -298,13 +305,13 @@ dropPiece = function (id) { wPics.delete(id); _dropPiece(id) }
 
 collection = function () {
   const groups = ['Все', ...cats, 'Прочее']
-  const items = closet.items.filter(x => filter < 0 || x.cat === filter)
+  const items = closet.items.filter(x => (filter < 0 || x.cat === filter) && (!statusFilter || checkDue(x,today()) === (statusFilter===1?'review':'replace')))
   const line = x => [x.sub || cats[x.cat], x.brand].filter(Boolean).join(' · ')
   $('#sty').innerHTML = `<div class="card"><div class="row"><h2>Мои вещи · ${closet.items.length}</h2><button class="primary" onclick="addPiece()">＋ Добавить</button></div>
-<p class="space">Добавь фото или ссылку — Life OS сам определит, что это за вещь, её цвет и материал. В карточке всё можно поправить.</p>
-${closet.items.length ? `<input id="wSearch" type="search" placeholder="Поиск по названию, бренду, тегам" aria-label="Поиск по гардеробу">
+<p class="space">Добавь фото или ссылку — Life OS определит примерный цвет; при подключённом ИИ и согласии — также категорию и материал. В карточке всё можно поправить.</p>
+${closet.items.length ? `<div class="fields"><label>Состояние<select onchange="statusFilter=+this.value;stylist()">${options(["Все вещи","Проверить","Заменить"],statusFilter)}</select></label></div><input id="wSearch" type="search" placeholder="Поиск по названию, бренду, тегам" aria-label="Поиск по гардеробу">
 <div class="wChips">${groups.map((g, i) => closet.items.some(x => i === 0 || x.cat === i - 1) ? `<button class="${filter === i - 1 ? 'chosen' : ''}" onclick="filter=${i - 1};stylist()">${g}</button>` : '').join('')}</div>` : ''}
-<div class="catalog">${items.map(x => `<button onclick="editPiece('${x.id}')" data-q="${esc([x.name, x.sub, x.brand, ...(x.tags || []), ...(x.colors || []), ...(x.materials || [])].filter(Boolean).join(' ').toLowerCase())}">${photo(x)}<span>${esc(x.name)}</span><small>${esc(line(x))}${x.status ? ' · ' + cond[x.status] : ''}</small></button>`).join('')}<button class="new" onclick="addPiece()">＋ Добавить вещь</button></div>
+<div class="catalog">${items.map(x => `<button onclick="editPiece('${x.id}')" data-q="${esc([x.name, x.sub, x.brand, ...(x.tags || []), ...(x.colors || []), ...(x.materials || [])].filter(Boolean).join(' ').toLowerCase())}">${photo(x)}<span>${esc(x.name)}</span><small>${esc(line(x))}${checkDue(x,today()) ? ' · ' + (checkDue(x,today())==='review'?'Проверить':'Заменить') : ''} · Носила: ${wearStats(x,closet.worn).count}</small></button>`).join('')}<button class="new" onclick="addPiece()">＋ Добавить вещь</button></div>
 ${closet.items.length ? '<button class="primary" onclick="demo=false;lockId=\'\';switchView(0)">Составить образы</button>' : ''}</div>`
   const q = $('#wSearch')
   if (q) q.oninput = () => { const s = q.value.trim().toLowerCase(); document.querySelectorAll('.catalog [data-q]').forEach(b => b.hidden = !b.dataset.q.includes(s)) }

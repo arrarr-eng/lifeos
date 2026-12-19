@@ -1,0 +1,12 @@
+{
+ "name": "life-os-unified-dev",
+ "private": true,
+ "version": "9.0.0",
+ "type": "module",
+ "scripts": {
+   "build": "node scripts/assemble.mjs",
+   "test": "npm run build && node scripts/accounts-test.mjs && node scripts/telegram-ui-test.mjs && node scripts/integration-test.mjs",
+   "dev": "npm run build && npx wrangler@4 dev",
+   "deploy": "npm run build && npx wrangler@4 deploy"
+ }
+}

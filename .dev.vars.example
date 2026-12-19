@@ -1,0 +1,9 @@
+# Copy as .dev.vars only for local testing. Use wrangler secret put in deployed environments.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ALLOWED_IDS=
+ALLOW_PUBLIC_SIGNUP=false
+# Optional (server-only). Set both for AI photo recognition; model must support images and JSON mode.
+OPENAI_API_KEY=
+OPENAI_MODEL=
+# Optional model that supports Responses web_search and JSON output.
+OPENAI_WEB_SEARCH_MODEL=
