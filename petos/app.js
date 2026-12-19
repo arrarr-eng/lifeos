@@ -25,7 +25,24 @@ const CARE = {
 }
 const MOODS = ['Вяло', 'Тревожно', 'Спокойно', 'Игриво', 'Радостно']
 // Вид процедуры: название, повтор в днях по умолчанию (0 — без повтора)
-const KINDS = [['Прививка', 365], ['Обработка от блох и клещей', 30], ['Глистогонка', 90], ['Осмотр ветеринара', 365], ['Лекарство', 0], ['Груминг', 60], ['Стрижка когтей', 21], ['Другое', 0]]
+// Разделы ветпаспорта. icon — значок, c — цвет отметки, name — подпись главного поля,
+// f — дополнительные поля записи, next — подпись даты следующего раза, every — повтор по умолчанию в днях.
+const HT = {
+  rabies: { t: 'Прививка от бешенства', icon: 'syringe', c: '#d92d20', name: 'Вакцина', f: ['maker', 'batch'], next: 'Действительна до', every: 365 },
+  vaccine: { t: 'Другие прививки', icon: 'syringe', c: '#2563eb', name: 'Вакцина и от чего', f: ['maker', 'batch'], next: 'Действительна до', every: 365 },
+  worm: { t: 'Противоглистные', icon: 'pill', c: '#e8730c', name: 'Препарат', f: ['maker', 'dose'], every: 90 },
+  ecto: { t: 'От блох и клещей', icon: 'bug', c: '#16803c', name: 'Препарат', f: ['maker', 'dose'], every: 30 },
+  exam: { t: 'Осмотры ветеринара', icon: 'steth', c: '#0e8a8a', name: 'Причина и заключение', f: [], every: 365 },
+  lab: { t: 'Анализы и исследования', icon: 'tube', c: '#c026a3', name: 'Исследование', f: ['result'], hint: 'Например, титр антител к бешенству' },
+  med: { t: 'Лекарства и лечение', icon: 'bottle', c: '#7c3aed', name: 'Препарат или назначение', f: ['maker', 'dose'] },
+  surgery: { t: 'Операции и стерилизация', icon: 'cross', c: '#64748b', name: 'Операция', f: [] },
+  repro: { t: 'Размножение', icon: 'heart', c: '#e11d74', name: 'Событие', f: [], list: ['Течка', 'Вязка', 'Роды'] },
+  groom: { t: 'Груминг и когти', icon: 'scissors', c: '#a16207', name: 'Что делали', f: [], every: 60 },
+  other: { t: 'Другое', icon: 'star', c: '#6b7280', name: 'Что сделали', f: [] }
+}
+const HFIELDS = { maker: 'Производитель', batch: 'Серия или номер партии', dose: 'Доза', result: 'Результат' }
+const OLD_KINDS = { 'Прививка': 'vaccine', 'Обработка от блох и клещей': 'ecto', 'Глистогонка': 'worm', 'Осмотр ветеринара': 'exam', 'Лекарство': 'med', 'Груминг': 'groom', 'Стрижка когтей': 'groom' }
+const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
 const IDEAS = {
   dog: [['Новый маршрут', 'Пройдите там, где ещё не гуляли. Новые запахи утомляют собаку не хуже долгой пробежки.'], ['Найди лакомство', 'Спрячь пять кусочков корма по квартире или в траве и дай команду «ищи».'], ['Пять минут дрессировки', 'Выбери одну новую команду и повторяй её по пять минут в день всю неделю.'], ['Фотосессия', 'Сделайте серию снимков на прогулке — и добавь лучший в моменты.'], ['Встреча с друзьями', 'Договорись о совместной прогулке с другой собакой, которую твой питомец знает.'], ['Массаж и вычёсывание', 'Десять спокойных минут с щёткой: заодно проверь кожу, уши и лапы.']],
   cat: [['Охота за пером', 'Десять минут с удочкой-дразнилкой перед ужином — так кошка «ловит» свою еду.'], ['Коробка-крепость', 'Поставь картонную коробку с прорезанными окошками и брось внутрь игрушку.'], ['Окно в мир', 'Устрой место у окна: плед на подоконнике или полка — кошачий телевизор готов.'], ['Кликер', 'Научи кошку давать лапу или садиться по сигналу кликера за лакомство.'], ['Тихий час', 'Полчаса рядом без телефона: просто гладь, если кошка сама придёт.'], ['Новая текстура', 'Предложи когтеточку из другого материала или новую игрушку с мятой.']],
@@ -105,8 +122,21 @@ function drawPet(p, big) {
   const neck = big ? `<path d="M48 200Q52 150 100 150Q148 150 152 200Z" fill="${f}"/><rect x="64" y="160" width="72" height="11" rx="5" fill="#f2503c"/><circle cx="100" cy="178" r="8" fill="#e3f24c" stroke="${dark}" stroke-width="2"/>` : ''
   return `<svg viewBox="0 ${big ? 0 : 10} 200 ${big ? 200 : 180}" aria-hidden="true">${neck}${body}</svg>`
 }
-const icons = { check: 'M5 12l5 5L20 6', trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3', pen: 'M4 16 17 3l4 4L8 20l-5 1Z', paw: 'M12 13c-3 0-6 3-6 5.5S8 21 12 19.5 18 21 18 18.5 15 13 12 13ZM6 9a2 2.5 0 1 0 .1 0M18 9a2 2.5 0 1 0 .1 0M9.5 4a2 2.5 0 1 0 .1 0M14.5 4a2 2.5 0 1 0 .1 0' }
+const icons = { check: 'M5 12l5 5L20 6', trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3', pen: 'M4 16 17 3l4 4L8 20l-5 1Z', paw: 'M12 13c-3 0-6 3-6 5.5S8 21 12 19.5 18 21 18 18.5 15 13 12 13ZM6 9a2 2.5 0 1 0 .1 0M18 9a2 2.5 0 1 0 .1 0M9.5 4a2 2.5 0 1 0 .1 0M14.5 4a2 2.5 0 1 0 .1 0',
+  syringe: 'M14 6l4 4-8.5 8.5h-4v-4L14 6ZM16 8l3-3M17 3l4 4M5.5 18.5 3 21M10.5 9.5 12 11M8 12l1.5 1.5',
+  pill: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM6.5 17.5l11-11',
+  bug: 'M8 12.5a4 5.5 0 0 1 8 0v2a4 5.5 0 0 1-8 0ZM10 6.5a2 2 0 0 1 4 0M10.5 5 9 3M13.5 5 15 3M8 11 4.5 9.5M8 14H4M8.5 17 5 19M16 11l3.5-1.5M16 14h4M15.5 17l3.5 2M12 8v11.5',
+  steth: 'M6 3v6a4 4 0 0 0 8 0V3M10 13v2.5a4.5 4.5 0 0 0 9 0V14M19 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  tube: 'M8.5 3h7M10 3v14a2 2 0 0 0 4 0V3M10 11h4',
+  bottle: 'M9 3h6v3H9ZM7 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3ZM12 11v5M9.5 13.5h5',
+  cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+  heart: 'M12 21C9 18 2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-7 10-10 13Z',
+  scissors: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.5 7.5 20 19M8.5 16.5 20 5',
+  star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7Z',
+  chip: 'M7 7h10v10H7ZM10 10h4v4h-4ZM9 4v3M15 4v3M9 17v3M15 17v3M4 9h3M4 15h3M17 9h3M17 15h3' }
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
+// Отметка раздела: закрашенная — сделано, с пунктирной рамкой — запланировано
+const mark = (type, planned, title) => { const T = HT[type] || HT.other; return `<span class="mk${planned ? ' plan' : ''}" style="--c:${T.c}"${title ? ` title="${esc(title)}"` : ''}>${ic(T.icon)}</span>` }
 const face = i => { const m = ['M8 17q4-2 8 0', 'M8 17q4-3 8 0', 'M8 16h8', 'M8 15q4 3 8 0', 'M7 14q5 6 10 0'][i]; return `<svg class="face" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="${m}"/></svg>` }
 const img = ref => !ref ? '' : String(ref).startsWith('data:image/') ? ref : '/_blob/' + encodeURIComponent(ref)
 // Аватарка в кружке с рамкой. Стиль и цвет рамки проверяются: данные могли прийти из чужой копии.
@@ -121,7 +151,7 @@ function ava(p, size = 36, frame = p?.frame) {
 // Имя Telegram-бота по умолчанию (без @). Пока пусто — владелец вводит его сам в окне подключения.
 const BOT_DEFAULT = ''
 const LS = 'petos-v1'
-const blank = () => ({ v: 1, owner: { name: '', phone: '', channel: 'telegram', verified: false, bot: BOT_DEFAULT }, pets: [], cur: null, days: {}, health: [], moments: [], walking: null })
+const blank = () => ({ v: 1, owner: { name: '', phone: '', channel: 'telegram', verified: false, bot: BOT_DEFAULT }, pets: [], cur: null, days: {}, health: [], records: [], moments: [], walking: null })
 let S = blank(), caps = {}, remote = null, saveTimer, route = 'today'
 const use = n => window.claude?.use ? Promise.race([window.claude.use(n).catch(() => null), new Promise(r => setTimeout(() => r(null), 12000))]) : Promise.resolve(null)
 
@@ -137,9 +167,22 @@ async function boot() {
     try { const s = await remote.get(); if (s.exists) loaded = JSON.parse(s.data().j) } catch { remote = null }
   }
   if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(LS) || 'null') } catch { } }
-  if (loaded && Array.isArray(loaded.pets)) { S = { ...blank(), ...loaded }; S.owner = { ...blank().owner, ...S.owner } }
+  if (loaded && Array.isArray(loaded.pets)) { S = { ...blank(), ...loaded }; migrate() }
   $('#foot').textContent = remote ? 'Данные сохраняются в твоём аккаунте Claude и видны только тебе.' : 'Данные хранятся в этом браузере. Чтобы они не потерялись, время от времени сохраняй копию в профиле.'
   render()
+}
+
+// Приводит сохранённые данные к текущему виду: типы процедур вместо названий, история — отдельными записями.
+function migrate() {
+  S.owner = { ...blank().owner, ...S.owner }
+  if (!Array.isArray(S.records)) S.records = []
+  if (!Array.isArray(S.health)) S.health = []
+  for (const h of S.health) {
+    if (!HT[h.type]) h.type = /бешен/i.test(h.title || '') ? 'rabies' : OLD_KINDS[h.kind] || 'other'
+    for (const d of h.history || []) S.records.push({ id: uid(), pet: h.pet, type: h.type, date: d, name: h.title })
+    delete h.history; delete h.kind
+  }
+  S.health = S.health.filter(h => h.due)
 }
 
 function save() {
@@ -162,7 +205,7 @@ const careDone = (k, p) => { const d = peek(k, p); return p.care.length && p.car
 function streak(p) { let n = 0, k = today(); if (!careDone(k, p)) k = shift(k, -1); while (careDone(k, p)) { n++; k = shift(k, -1) } return n }
 function points(p) { let n = 0; for (const k in S.days) { const d = S.days[k][p.id]; if (d) n += d.care.length + d.walks.length + (d.mood ? 1 : 0) } return n + 2 * S.moments.filter(m => m.pet === p.id).length }
 const dueList = p => S.health.filter(h => h.pet === p.id && h.due).sort((a, b) => a.due.localeCompare(b.due))
-function dueTag(k) { const n = diff(k, today()); return n < 0 ? `<span class="due late">просрочено на ${-n} ${plural(-n, 'день', 'дня', 'дней')}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : n <= 14 ? `<span class="due soon">через ${n} ${plural(n, 'день', 'дня', 'дней')}</span>` : `<span class="due">${fmt(k)}</span>` }
+function dueTag(k) { const n = diff(k, today()); return n < 0 ? `<span class="due late">просрочено на ${-n} ${plural(-n, 'день', 'дня', 'дней')}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : n <= 14 ? `<span class="due soon">через ${n} ${plural(n, 'день', 'дня', 'дней')}</span>` : `<span class="due">${fmt(k, k.slice(0, 4) === today().slice(0, 4) ? undefined : { day: 'numeric', month: 'short', year: 'numeric' })}</span>` }
 
 // ---------- отрисовка ----------
 function render() {
@@ -198,8 +241,8 @@ function viewToday() {
   </div>
   <div class="stack">
     <div class="card coral">${walkCard(p, k)}</div>
-    <div class="card"><div class="row between"><h2>Скоро по здоровью</h2><button class="link" data-go="health">Все</button></div>
-      ${due.map(h => `<div class="item"><div><b>${esc(h.title)}</b><br><small>${h.kind !== h.title ? esc(h.kind) : ''}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button></div>`).join('') || '<p class="muted">Ближайшие две недели ничего не запланировано.</p>'}
+    <div class="card"><div class="row between"><h2>Скоро по ветпаспорту</h2><button class="link" data-go="health">Все</button></div>
+      ${due.map(h => `<div class="item">${mark(h.type, true)}<div><b>${esc(h.title)}</b><br><small>${esc(HT[h.type].t)}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button></div>`).join('') || '<p class="muted">Ближайшие две недели ничего не запланировано.</p>'}
     </div>
     <div class="card"><div class="row between"><h2>Заметка дня</h2>${d.note ? `<button class="link" data-act="note">Изменить</button>` : ''}</div>${d.note ? `<p>${esc(d.note)}</p>` : `<button class="empty" data-act="note">Аппетит, стул, поведение — всё, что стоит запомнить</button>`}</div>
   </div></div>`
@@ -216,24 +259,71 @@ function walkCard(p, k) {
   ${d.walks.map((x, i) => `<div class="item"><div>${esc(x.t)} · ${x.min} мин${x.km ? ' · ' + esc(x.km) + ' км' : ''}</div><button class="mini" aria-label="Удалить прогулку" data-delwalk="${i}">${ic('trash')}</button></div>`).join('')}`
 }
 
+// ---------- ветпаспорт ----------
+const recs = p => S.records.filter(r => r.pet === p.id).sort((a, b) => b.date.localeCompare(a.date))
+const dateLong = k => fmt(k, { day: 'numeric', month: 'long', year: 'numeric' })
+let cal = { mode: 'month', at: today(), sel: '' }
+// События календаря за период: сделанное из записей, запланированное из напоминаний (с повторами)
+function calEvents(p, from, to) {
+  const map = {}, put = (d, e) => { if (d >= from && d <= to) (map[d] ||= []).push(e) }
+  for (const r of recs(p)) put(r.date, { type: r.type, text: r.name || HT[r.type].t, rec: r.id })
+  for (const h of dueList(p)) { let d = h.due; for (let n = 0; n < 400 && d <= to; n++) { put(d, { type: h.type, text: h.title, plan: h.id, planned: true }); if (!h.every) break; d = shift(d, h.every) } }
+  for (const d in map) map[d].sort((a, b) => (a.planned ? 1 : 0) - (b.planned ? 1 : 0))
+  return map
+}
+const marks = (list, max) => list.slice(0, list.length > max ? max - 1 : max).map(e => mark(e.type, e.planned, e.text)).join('') + (list.length > max ? `<small>+${list.length - max + 1}</small>` : '')
+function calendar(p) {
+  const at = asDate(cal.at), y = at.getFullYear(), m = at.getMonth(), t = today()
+  const head = (title, body) => `<div class="card cal"><div class="row between"><h2>${title}</h2><div class="seg" role="group" aria-label="Период">${[['week', 'Неделя'], ['month', 'Месяц'], ['year', 'Год']].map(([k, n]) => `<button aria-pressed="${cal.mode === k}" data-calmode="${k}">${n}</button>`).join('')}</div></div>
+    <div class="row"><button class="round small" aria-label="Назад" data-calstep="-1">‹</button><button class="btn small" data-calstep="0">Сегодня</button><button class="round small" aria-label="Вперёд" data-calstep="1">›</button></div>${body}
+    <div class="legend">${Object.entries(HT).map(([k, T]) => `<span>${mark(k)}${T.t}</span>`).join('')}<span>${mark('other', true)}запланировано</span></div></div>`
+  const dayList = (d, ev) => (ev || []).map(e => `<button class="ev" ${e.rec ? `data-redit="${esc(e.rec)}"` : `data-hedit="${esc(e.plan)}"`}>${mark(e.type, e.planned)}<span>${esc(e.text)}${e.planned ? ' <small>· план</small>' : ''}</span></button>`).join('')
+  if (cal.mode === 'year') {
+    const ev = calEvents(p, y + '-01-01', y + '-12-31')
+    return head(String(y), `<div class="yr">${MONTHS.map((n, i) => { const k = y + '-' + pad(i + 1), list = Object.keys(ev).filter(d => d.startsWith(k)).sort().flatMap(d => ev[d]); return `<button data-calmonth="${k}-01" class="${t.startsWith(k) ? 'now' : ''}"><b>${n}</b><span class="mks">${marks(list, 10) || '<small>—</small>'}</span></button>` }).join('')}</div>`)
+  }
+  if (cal.mode === 'week') {
+    const start = shift(cal.at, -((at.getDay() + 6) % 7)), end = shift(start, 6), ev = calEvents(p, start, end)
+    const title = (start.slice(0, 7) === end.slice(0, 7) ? asDate(start).getDate() : fmt(start)) + ' – ' + dateLong(end)
+    return head(title, `<div class="wk">${Array.from({ length: 7 }, (_, i) => shift(start, i)).map(d => `<div class="${d === t ? 'now' : ''}"><b>${wd[asDate(d).getDay()]}, ${asDate(d).getDate()}</b><div>${dayList(d, ev[d]) || '<small>—</small>'}</div>${d <= t ? `<button class="mini" aria-label="Добавить запись на ${fmt(d)}" data-radd="${d}">+</button>` : ''}</div>`).join('')}</div>`)
+  }
+  const first = y + '-' + pad(m + 1) + '-01', days = new Date(y, m + 1, 0).getDate(), lead = (asDate(first).getDay() + 6) % 7, ev = calEvents(p, first, shift(first, days - 1))
+  const sel = cal.sel.startsWith(first.slice(0, 7)) ? cal.sel : ''
+  return head(MONTHS[m] + ' ' + y, `<div class="mo">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(d => `<small>${d}</small>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({ length: days }, (_, i) => { const d = shift(first, i); return `<button data-calday="${d}" class="${d === t ? 'now' : ''}" aria-pressed="${d === sel}" aria-label="${fmt(d)}${ev[d] ? ', отметок: ' + ev[d].length : ''}"><b>${i + 1}</b><span class="mks">${marks(ev[d] || [], 3)}</span></button>` }).join('')}</div>
+    ${sel ? `<div class="daybox"><b>${fmt(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${dayList(sel, ev[sel]) || '<small>Отметок нет.</small>'}${sel <= t ? `<button class="btn small" data-radd="${sel}">Добавить запись на этот день</button>` : ''}</div>` : '<small>Нажми на день, чтобы увидеть записи или добавить новую.</small>'}`)
+}
+function recordRow(r) {
+  const T = HT[r.type], meta = [r.maker, r.batch ? 'серия ' + r.batch : '', r.dose ? 'доза ' + r.dose : '', r.result ? 'результат: ' + r.result : ''].filter(Boolean).map(esc).join(' · ')
+  return `<div class="rec"><div><small>${dateLong(r.date)}</small><br><b>${esc(r.name || T.t)}</b>${meta ? `<br><small>${meta}</small>` : ''}${r.until ? `<br><small>${T.next || 'Следующий раз'}: ${dateLong(r.until)}</small>` : ''}
+    ${r.clinic || r.vet ? `<br><small>${[r.clinic, r.vet ? 'врач ' + r.vet : ''].filter(Boolean).map(esc).join(', ')}</small>` : ''}${r.notes ? `<br><small>${esc(r.notes)}</small>` : ''}</div><button class="mini" aria-label="Изменить запись" data-redit="${esc(r.id)}">${ic('pen')}</button></div>`
+}
 function viewHealth() {
-  const p = pet(), list = dueList(p), w = p.weights || [], past = S.health.filter(h => h.pet === p.id && h.history?.length).flatMap(h => h.history.map(d => [d, h])).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12)
-  main.innerHTML = `<div class="wrap headline"><small>${esc(p.name)}</small><h1>Здоровье</h1><p class="muted">Прививки, обработки и визиты к врачу с напоминаниями. Отметь «Готово» — следующая дата посчитается сама.</p></div>
-  <div class="wrap grid">
-    <div class="card"><div class="row between"><h2>Запланировано</h2><button class="round" aria-label="Добавить процедуру" data-act="addHealth">+</button></div>
-      ${list.map(h => `<div class="item"><div><b>${esc(h.title)}</b><br><small>${[h.kind !== h.title ? esc(h.kind) : '', h.every ? 'каждые ' + h.every + ' ' + plural(h.every, 'день', 'дня', 'дней') : ''].filter(Boolean).join(' · ')}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button><button class="mini" aria-label="Изменить" data-hedit="${esc(h.id)}">${ic('pen')}</button></div>`).join('') || '<button class="empty" data-act="addHealth">Добавь прививку, обработку или визит к врачу</button>'}
+  const p = pet(), list = dueList(p), w = p.weights || [], all = recs(p), none = '<span class="muted">не указано</span>'
+  const idRows = [['Номер чипа', p.chip], ['Дата чипирования', p.chipDate ? dateLong(p.chipDate) : ''], ['Место чипа', p.chipPlace], ['Клеймо (татуировка)', p.tattoo], ['Дата клеймения', p.tattooDate ? dateLong(p.tattooDate) : ''], ['Стерилизация', { yes: 'Да', no: 'Нет' }[p.neutered] || ''], ['Особые приметы', p.marks]]
+  const who = [['Кличка', p.name], ['Вид и порода', [SPECIES[p.species], p.breed].filter(Boolean).join(', ')], ['Пол', p.sex === 'f' ? 'Самка' : p.sex === 'm' ? 'Самец' : ''], ['Дата рождения', p.birth ? dateLong(p.birth) : ''], ['Окрас', p.color], ['Владелец', S.owner.name], ['Адрес владельца', S.owner.address], ['Телефон', S.owner.phone]]
+  const dl = rows => `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b ? esc(b) : none}</dd></div>`).join('')}</dl>`
+  main.innerHTML = `<div class="wrap headline"><small>${esc(p.name)}</small><div class="row between"><h1>Ветпаспорт</h1><button class="btn main" data-act="addRecord">Добавить запись</button></div><p class="muted">Прививки, обработки и осмотры с датами, препаратами, клиникой и врачом — как в международном ветеринарном паспорте.</p></div>
+  <div class="wrap stack">${calendar(p)}
+  <div class="grid">
+    <div class="card"><div class="row between"><h2>Запланировано</h2><button class="round" aria-label="Запланировать процедуру" data-act="addHealth">+</button></div>
+      ${list.map(h => `<div class="item">${mark(h.type, true)}<div><b>${esc(h.title)}</b><br><small>${[esc(HT[h.type].t), h.every ? 'каждые ' + h.every + ' ' + plural(h.every, 'день', 'дня', 'дней') : ''].filter(Boolean).join(' · ')}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button><button class="mini" aria-label="Изменить" data-hedit="${esc(h.id)}">${ic('pen')}</button></div>`).join('') || '<button class="empty" data-act="addHealth">Запланируй прививку, обработку или визит к врачу</button>'}
       ${list.length ? '<button class="btn ghost" data-act="ics">Добавить напоминания в календарь</button>' : ''}
       ${S.owner.synced && S.owner.synced !== syncMark() ? '<div class="item"><div><small>Процедуры изменились. Бот в Telegram узнает о них, когда ты обновишь данные.</small></div><button class="btn small" data-act="telegram">Обновить</button></div>' : !S.owner.synced && list.length ? '<button class="link" data-act="telegram" style="justify-self:start">Получать напоминания в Telegram</button>' : ''}
     </div>
+    <div class="card passport"><div class="row between"><h2 class="sec"><span class="mk" style="--c:#1d1b16">${ic('paw')}</span>Животное и владелец</h2><button class="link" data-go="pet">Изменить</button></div>${dl(who)}</div>
+    <div class="card passport"><div class="row between"><h2 class="sec"><span class="mk" style="--c:#1d1b16">${ic('chip')}</span>Идентификация</h2><button class="link" data-act="idForm">Изменить</button></div>${dl(idRows)}</div>
+  </div>
+  <div class="grid">${Object.entries(HT).map(([k, T]) => { const rows = all.filter(r => r.type === k); return `<section class="card" id="sec-${k}"><div class="row between"><h2 class="sec">${mark(k)}${T.t}</h2><button class="round small" aria-label="Добавить запись: ${T.t}" data-rtype="${k}">+</button></div>${rows.map(recordRow).join('') || '<small>Записей нет.</small>'}</section>` }).join('')}</div>
+  <div class="grid">
     <div class="card"><div class="row between"><h2>Вес</h2><button class="round" aria-label="Записать вес" data-act="addWeight">+</button></div>
       ${w.length > 1 ? '<svg class="chart" id="chart" role="img" aria-label="График веса"></svg>' : ''}
-      ${w.slice().reverse().slice(0, 6).map((x) => `<div class="item"><div>${fmt(x.d, { day: 'numeric', month: 'long', year: 'numeric' })}</div><b>${String(x.kg).replace('.', ',')} кг</b><button class="mini" aria-label="Удалить запись веса" data-delw="${esc(x.d)}">${ic('trash')}</button></div>`).join('') || '<button class="empty" data-act="addWeight">Запиши первый вес — так будет видно, как он меняется</button>'}
+      ${w.slice().reverse().slice(0, 6).map((x) => `<div class="item"><div>${dateLong(x.d)}</div><b>${String(x.kg).replace('.', ',')} кг</b><button class="mini" aria-label="Удалить запись веса" data-delw="${esc(x.d)}">${ic('trash')}</button></div>`).join('') || '<button class="empty" data-act="addWeight">Запиши первый вес — так будет видно, как он меняется</button>'}
     </div>
-    <div class="card"><h2>История</h2>${past.map(([d, h]) => `<div class="item"><div>${esc(h.title)}</div><small>${fmt(d, { day: 'numeric', month: 'short', year: 'numeric' })}</small></div>`).join('') || '<p class="muted">Здесь появятся выполненные процедуры.</p>'}</div>
     <div class="card coral"><h2>Спросить Claude</h2><p>Вопрос о кормлении, поведении или уходе. Ответ учитывает вид, породу, возраст и вес питомца.</p><small>Это не замена ветеринару: при тревожных симптомах сразу обращайся в клинику.</small><button class="btn main" data-act="ask">Задать вопрос</button></div>
-  </div>`
+  </div></div>`
   if (w.length > 1) { const el = $('#chart'); new ResizeObserver(() => drawChart(el, w)).observe(el) }
 }
+
 
 function drawChart(el, w) {
   const W = el.clientWidth, H = 180, pts = w.slice(-12), min = Math.min(...pts.map(x => x.kg)), max = Math.max(...pts.map(x => x.kg)), r = max - min || 1
@@ -266,7 +356,7 @@ function viewPet() {
   const date = k => fmt(k, { day: 'numeric', month: 'long', year: 'numeric' })
   const rows = [['Кличка', esc(p.name)], ['Вид', SPECIES[p.species]], ['Порода', esc(p.breed)], ['Окрас', p.color ? `<span class="coatRow">${p.coat?.col ? swatch(p.coat) : ''}${esc(p.color)}</span>` : ''],
     ['Пол', p.sex === 'f' ? 'Девочка' : p.sex === 'm' ? 'Мальчик' : ''], ['Дата рождения', p.birth ? date(p.birth) : ''], ['Возраст', ageText(p.birth)], ['Вес', w ? String(w.kg).replace('.', ',') + ' кг · ' + date(w.d) : ''],
-    ['Номер чипа', esc(p.chip)], ['Ветклиника', esc(p.vet)], ['Ближайшая процедура', next ? esc(next.title) + ' · ' + date(next.due) : ''], ['Особенности', esc(p.notes)], ['Владелец', esc(S.owner.name)], ['Телефон владельца', esc(S.owner.phone)]]
+    ['Номер чипа', esc(p.chip)], ['Стерилизация', { yes: 'Да', no: 'Нет' }[p.neutered] || ''], ['Особые приметы', esc(p.marks)], ['Ветклиника', esc(p.vet)], ['Ближайшая процедура', next ? esc(next.title) + ' · ' + date(next.due) : ''], ['Особенности', esc(p.notes)], ['Владелец', esc(S.owner.name)], ['Телефон владельца', esc(S.owner.phone)]]
   main.innerHTML = `<section class="hero pass"><div class="wrap passIn">
     <button class="avaBtn" data-act="photo" aria-label="${p.photo ? 'Сменить фото' : 'Добавить фото'}">${ava(p, 168)}<span class="avaEdit">${p.photo ? 'Сменить фото' : 'Добавить фото'}</span></button>
     <div class="heroText"><small style="color:inherit">Паспорт питомца</small><h1>${esc(p.name)}</h1><p>${[SPECIES[p.species], p.breed, ageText(p.birth)].filter(Boolean).map(esc).join(' · ')}</p>
@@ -274,7 +364,7 @@ function viewPet() {
   <div class="wrap grid">
   <div class="card passport"><h2>Паспорт</h2><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b || none}</dd></div>`).join('')}</dl></div>
   <div class="stack">
-  <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
+  <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner, true)}<button class="btn">Сохранить</button></form>
     <div class="item"><div><b>Уведомления в Telegram</b><br><small>${S.owner.verified ? 'Номер подтверждён, напоминания приходят в чат с ботом.' : S.owner.synced ? 'Данные отправлены боту, номер ещё не подтверждён.' : 'Не подключены.'}</small></div><button class="btn main" data-act="telegram">${S.owner.synced ? 'Обновить' : 'Подключить'}</button></div></div>
   <div class="card"><h2>Данные</h2><p>Скачай копию, чтобы перенести данные на другое устройство или потом подключить к Life OS.</p>
     <div class="row"><button class="btn" data-act="backup">Сохранить копию</button><button class="btn ghost" data-act="restore">Восстановить из копии</button></div>
@@ -299,11 +389,12 @@ function frame() {
 }
 
 const CHANNELS = { sms: 'СМС', telegram: 'Telegram' }
-const ownerFields = o => `<label>Имя владельца<input id="oName" maxlength="40" required autocomplete="name" value="${esc(o.name)}"></label>
+const ownerFields = (o, full) => `<label>Имя владельца<input id="oName" maxlength="40" required autocomplete="name" value="${esc(o.name)}"></label>
   <div class="two"><label>Телефон владельца<input id="oPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required pattern="\\+?[0-9 \\(\\)\\-]{10,20}" placeholder="+7 900 000-00-00" value="${esc(o.phone)}"></label>
   <label>Куда присылать уведомления<select id="oCh">${Object.entries(CHANNELS).map(([k, v]) => `<option value="${k}" ${o.channel === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+  ${full ? `<label>Адрес владельца<input id="oAddr" maxlength="120" autocomplete="street-address" placeholder="Для ветпаспорта, необязательно" value="${esc(o.address)}"></label>` : ''}
   <small>${o.verified ? 'Номер подтверждён через Telegram.' : 'Подтвердить номер и включить напоминания можно после регистрации: вкладка с кличкой питомца → «Уведомления в Telegram». Рассылка по СМС пока не работает.'}</small>`
-function readOwner() { const phone = $('#oPhone').value.trim(); if (phone.replace(/\D/g, '').slice(-10) !== S.owner.phone.replace(/\D/g, '').slice(-10)) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }) }
+function readOwner() { const phone = $('#oPhone').value.trim(); if (phone.replace(/\D/g, '').slice(-10) !== S.owner.phone.replace(/\D/g, '').slice(-10)) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }); if ($('#oAddr')) S.owner.address = $('#oAddr').value.trim() }
 
 // Поля питомца: общие для регистрации и профиля. Порода и окрас перерисовываются при смене вида и породы.
 function petFields(p, full) {
@@ -416,31 +507,81 @@ function addWalk(min = '') {
   $('#walkForm').onsubmit = e => { e.preventDefault(); const m = Math.round(+$('#wMin').value); if (!(m > 0)) return; const d = dayOf(today()); d.walks.push({ min: m, t: $('#wT').value, km: $('#wKm').value ? +$('#wKm').value : 0 }); d.walks.sort((a, b) => a.t.localeCompare(b.t)); box.close(); commit(); toast('Прогулка записана') }
 }
 
+// Запланированная процедура (напоминание)
 function healthForm(h) {
   const p = pet(), isNew = !h
-  h ||= { id: uid(), pet: p.id, kind: KINDS[0][0], title: '', due: today(), every: 365, history: [] }
-  open(isNew ? 'Новая процедура' : esc(h.title), `<form id="hForm">
-  <label>Тип<select id="hKind">${KINDS.map(([k]) => `<option ${h.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+  h ||= { id: uid(), pet: p.id, type: 'vaccine', title: '', due: today(), every: 365 }
+  open(isNew ? 'Запланировать процедуру' : esc(h.title), `<form id="hForm">
+  <label>Раздел<select id="hType">${Object.entries(HT).map(([k, T]) => `<option value="${k}" ${h.type === k ? 'selected' : ''}>${T.t}</option>`).join('')}</select></label>
   <label>Название<input id="hTitle" maxlength="80" placeholder="Например, комплексная прививка" value="${esc(h.title)}"></label>
   <div class="two"><label>Когда<input id="hDue" type="date" required value="${esc(h.due || today())}"></label>
   <label>Повторять<select id="hEvery">${[[0, 'Один раз'], [7, 'Раз в неделю'], [14, 'Раз в 2 недели'], [21, 'Раз в 3 недели'], [30, 'Раз в месяц'], [60, 'Раз в 2 месяца'], [90, 'Раз в 3 месяца'], [180, 'Раз в полгода'], [365, 'Раз в год']].map(([v, t]) => `<option value="${v}" ${+h.every === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
   <label>Заметки<textarea id="hNotes" maxlength="400" placeholder="Препарат, дозировка, клиника">${esc(h.notes)}</textarea></label>
   <button class="btn main">Сохранить</button>${isNew ? '' : '<button type="button" class="btn ghost" id="hDel">Удалить</button>'}</form>`)
-  $('#hKind').onchange = e => { const k = KINDS.find(x => x[0] === e.target.value); $('#hEvery').value = String(k[1]) }
+  $('#hType').onchange = e => { $('#hEvery').value = String(HT[e.target.value].every || 0) }
   $('#hDel')?.addEventListener('click', () => { S.health = S.health.filter(x => x !== h); box.close(); commit(); toast('Удалено') })
   $('#hForm').onsubmit = e => {
     e.preventDefault()
-    Object.assign(h, { kind: $('#hKind').value, title: $('#hTitle').value.trim() || $('#hKind').value, due: $('#hDue').value, every: +$('#hEvery').value, notes: $('#hNotes').value.trim() })
+    const type = $('#hType').value
+    Object.assign(h, { type, title: $('#hTitle').value.trim() || HT[type].t, due: $('#hDue').value, every: +$('#hEvery').value, notes: $('#hNotes').value.trim() })
     if (isNew) S.health.push(h)
     box.close(); commit()
   }
 }
+// «Готово» у напоминания открывает запись в паспорт: остаётся дописать препарат, клинику и врача
 function healthDone(id) {
   const h = S.health.find(x => x.id === id); if (!h) return
-  const t = today(); (h.history ||= []).push(t)
-  h.due = h.every ? shift(t, h.every) : null
-  commit(); toast(h.due ? 'Следующий раз — ' + fmt(h.due) : 'Отмечено')
+  recordForm(null, { type: h.type, name: h.title === HT[h.type].t ? '' : h.title, date: today(), until: h.every ? shift(today(), h.every) : '', plan: h.id })
 }
+
+// Выбор раздела для новой записи
+function addRecord(date) {
+  open('Что записать?', `<div class="types">${Object.entries(HT).map(([k, T]) => `<button data-rtype="${k}" ${date ? `data-rdate="${date}"` : ''}>${mark(k)}<span>${T.t}</span></button>`).join('')}</div>`)
+}
+// Запись в ветпаспорт: что, когда, чем, где и кто делал
+function recordForm(r, preset = {}) {
+  const p = pet(), isNew = !r
+  r ||= { id: uid(), pet: p.id, type: 'vaccine', date: today(), ...preset }
+  const T = HT[r.type], mine = recs(p), uniq = k => [...new Set(mine.map(x => x[k]).filter(Boolean))].slice(0, 12)
+  const names = [...new Set([...(T.list || []), ...mine.filter(x => x.type === r.type).map(x => x.name).filter(Boolean)])].slice(0, 12)
+  const opts = (id, list) => `<datalist id="${id}">${list.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`
+  open(`<span class="sec">${mark(r.type)}${T.t}</span>`, `<form id="rForm">
+  <div class="two"><label>Дата<input id="rDate" type="date" required max="${today()}" value="${esc(r.date)}"></label>
+  <label>${T.next || 'Следующий раз'}<input id="rUntil" type="date" value="${esc(r.until)}"><small>Необязательно. Появится в «Запланировано»</small></label></div>
+  <label>${T.name}<input id="rName" maxlength="100" list="rNames" placeholder="${esc(T.hint || '')}" value="${esc(r.name)}"></label>${opts('rNames', names)}
+  ${T.f.length ? `<div class="two">${T.f.map(k => `<label>${HFIELDS[k]}<input id="r-${k}" maxlength="60" value="${esc(r[k])}"></label>`).join('')}</div>` : ''}
+  <div class="two"><label>Клиника<input id="rClinic" maxlength="80" list="rClinics" value="${esc(r.clinic)}"></label><label>Врач<input id="rVet" maxlength="60" list="rVets" value="${esc(r.vet)}"></label></div>${opts('rClinics', uniq('clinic'))}${opts('rVets', uniq('vet'))}
+  <label>Заметки<textarea id="rNotes" maxlength="500" style="min-height:70px">${esc(r.notes)}</textarea></label>
+  <button class="btn main">Сохранить</button>${isNew ? '' : '<button type="button" class="btn ghost" id="rDel">Удалить запись</button>'}</form>`)
+  $('#rDel')?.addEventListener('click', () => { S.records = S.records.filter(x => x !== r); box.close(); commit(); toast('Запись удалена') })
+  $('#rForm').onsubmit = e => {
+    e.preventDefault()
+    const date = $('#rDate').value, until = $('#rUntil').value
+    if (until && until <= date) { toast('Следующая дата должна быть позже даты процедуры'); return $('#rUntil').focus() }
+    const plan = r.plan; delete r.plan
+    Object.assign(r, { date, until, name: $('#rName').value.trim(), clinic: $('#rClinic').value.trim(), vet: $('#rVet').value.trim(), notes: $('#rNotes').value.trim() })
+    for (const k of T.f) r[k] = $('#r-' + k).value.trim()
+    if (isNew) S.records.push(r)
+    // Напоминание: переносим то, из которого пришли, либо заводим новое на следующую дату
+    const title = r.name || T.t, h = S.health.find(x => x.id === plan) || (isNew && until ? S.health.find(x => x.pet === p.id && x.type === r.type && x.title === title) : null)
+    if (h) { h.due = until || (h.every ? shift(date, h.every) : null); if (!h.due) S.health = S.health.filter(x => x !== h) }
+    else if (isNew && until) S.health.push({ id: uid(), pet: p.id, type: r.type, title, due: until, every: 0 })
+    cal.at = date; cal.sel = date
+    box.close(); commit(); toast('Записано в ветпаспорт')
+  }
+}
+function idForm() {
+  const p = pet()
+  open('Идентификация', `<form id="iForm">
+  <div class="two"><label>Номер чипа<input id="iChip" inputmode="numeric" maxlength="30" value="${esc(p.chip)}"></label><label>Дата чипирования<input id="iChipDate" type="date" max="${today()}" value="${esc(p.chipDate)}"></label></div>
+  <label>Место чипа<input id="iChipPlace" maxlength="60" placeholder="Например, холка слева" value="${esc(p.chipPlace)}"></label>
+  <div class="two"><label>Клеймо (татуировка)<input id="iTattoo" maxlength="30" value="${esc(p.tattoo)}"></label><label>Дата клеймения<input id="iTattooDate" type="date" max="${today()}" value="${esc(p.tattooDate)}"></label></div>
+  <label>Стерилизация или кастрация<select id="iNeut"><option value="">Не указано</option><option value="yes" ${p.neutered === 'yes' ? 'selected' : ''}>Да</option><option value="no" ${p.neutered === 'no' ? 'selected' : ''}>Нет</option></select></label>
+  <label>Особые приметы<textarea id="iMarks" maxlength="300" style="min-height:70px">${esc(p.marks)}</textarea></label>
+  <button class="btn main">Сохранить</button></form>`)
+  $('#iForm').onsubmit = e => { e.preventDefault(); Object.assign(p, { chip: $('#iChip').value.trim(), chipDate: $('#iChipDate').value, chipPlace: $('#iChipPlace').value.trim(), tattoo: $('#iTattoo').value.trim(), tattooDate: $('#iTattooDate').value, neutered: $('#iNeut').value, marks: $('#iMarks').value.trim() }); box.close(); commit() }
+}
+
 
 function addWeight() {
   const w = lastWeight(pet())
@@ -572,7 +713,7 @@ function ics() {
 function restore() {
   open('Восстановить из копии', `<p>Текущие данные PetOS заменятся данными из файла.</p><input type="file" accept=".json,application/json" id="rf"><small id="rMsg"></small>`)
   $('#rf').onchange = async e => {
-    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; S.owner = { ...blank().owner, ...S.owner }; box.close(); commit(); toast('Данные восстановлены') }
+    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; migrate(); box.close(); commit(); toast('Данные восстановлены') }
     catch { $('#rMsg').textContent = 'Это не похоже на копию PetOS.' }
   }
 }
@@ -582,12 +723,12 @@ setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const
 
 // ---------- события ----------
 const actions = {
-  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram, frame,
+  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addRecord: () => addRecord(), idForm, addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram, frame,
   startWalk: () => { S.walking = { pet: pet().id, start: Date.now() }; commit() },
   cancelWalk: () => { S.walking = null; commit() },
   stopWalk: () => { const w = S.walking, m = Math.max(1, Math.round((Date.now() - w.start) / 6e4)), t = new Date(w.start), p = S.pets.find(x => x.id === w.pet) || pet(); S.walking = null; const d = dayOf(iso(t), p); d.walks.push({ min: m, t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }); commit(); toast('Прогулка ' + m + ' мин записана') },
   backup: () => deliver('PetOS-' + today() + '.json', JSON.stringify(S, null, 1), 'application/json'),
-  delPet: () => { const p = pet(); open('Удалить ' + esc(p.name) + '?', `<p>Удалятся профиль, отметки ухода, процедуры и моменты этого питомца. Перед этим можно сохранить копию.</p><button class="btn main" id="yes">Удалить</button>`); $('#yes').onclick = () => { S.pets = S.pets.filter(x => x !== p); S.health = S.health.filter(h => h.pet !== p.id); S.moments = S.moments.filter(m => m.pet !== p.id); for (const k in S.days) delete S.days[k][p.id]; if (S.walking?.pet === p.id) S.walking = null; S.cur = S.pets[0]?.id || null; box.close(); route = 'today'; commit() } }
+  delPet: () => { const p = pet(); open('Удалить ' + esc(p.name) + '?', `<p>Удалятся профиль, отметки ухода, процедуры и моменты этого питомца. Перед этим можно сохранить копию.</p><button class="btn main" id="yes">Удалить</button>`); $('#yes').onclick = () => { S.pets = S.pets.filter(x => x !== p); S.health = S.health.filter(h => h.pet !== p.id); S.records = S.records.filter(r => r.pet !== p.id); S.moments = S.moments.filter(m => m.pet !== p.id); for (const k in S.days) delete S.days[k][p.id]; if (S.walking?.pet === p.id) S.walking = null; S.cur = S.pets[0]?.id || null; box.close(); route = 'today'; commit() } }
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return
@@ -601,6 +742,13 @@ document.addEventListener('click', e => {
   else if (ds.delwalk) { dayOf(today()).walks.splice(+ds.delwalk, 1); commit() }
   else if (ds.hdone) healthDone(ds.hdone)
   else if (ds.hedit) healthForm(S.health.find(h => h.id === ds.hedit))
+  else if (ds.rtype) recordForm(null, { type: ds.rtype, date: ds.rdate || today() })
+  else if (ds.redit) { const r = S.records.find(x => x.id === ds.redit); if (r) recordForm(r) }
+  else if (ds.radd) addRecord(ds.radd)
+  else if (ds.calmode) { cal.mode = ds.calmode; render() }
+  else if (ds.calstep) { const n = +ds.calstep, d = asDate(cal.at); if (!n) { cal.at = today(); cal.sel = cal.mode === 'month' ? today() : '' } else { if (cal.mode === 'week') d.setDate(d.getDate() + 7 * n); else if (cal.mode === 'month') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n, d.getMonth(), 1); cal.at = iso(d) } render() }
+  else if (ds.calday) { cal.sel = cal.sel === ds.calday ? '' : ds.calday; cal.at = ds.calday; render(); document.querySelector(`[data-calday="${ds.calday}"]`)?.focus() }
+  else if (ds.calmonth) { cal.mode = 'month'; cal.at = ds.calmonth; render() }
   else if (ds.delw) { const p = pet(); p.weights = p.weights.filter(x => x.d !== ds.delw); commit() }
   else if (ds.delm) { S.moments = S.moments.filter(m => m.id !== ds.delm); commit() }
   else if (ds.idea) addMoment(ds.idea + '. ')
