@@ -171,3 +171,87 @@ label small{font-weight:400}
 .sw[aria-pressed=true]{outline:3px solid var(--coral);outline-offset:2px}
 .chosen{display:flex;align-items:center;gap:12px}
 .chosen svg{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 0 0 1px #0003}
+
+:root{color-scheme:light;--bg:#faf9fd;--ink:#262239;--soft:#716e82;--card:white;--line:#eceaf3;--ball:#eae4ff;--ballInk:var(--ink);--coral:#7050ca;--coralSoft:#f2efff}
+body{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1120px,100% - 48px)}
+.top{background:white;border-bottom:1px solid var(--line)}
+.bar{min-height:80px;justify-content:space-between}
+.logo{display:flex;align-items:center;font-size:28px;letter-spacing:-1.4px}
+.logo svg{width:37px;transform:rotate(-15deg);margin-right:9px}
+.logo span,.link{color:var(--coral)}
+nav{position:static;transform:none;box-shadow:none;background:none;padding:0}
+nav button,.switch,.pills button,.daybar button,.addIcon{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+nav button{color:#625e72;padding:8px 15px;font-weight:600}
+nav button[aria-current=page]{color:#6847c2;background:#efeaff}
+button svg,h2 svg{width:20px;height:20px;flex:none;stroke-width:1.8}
+.pets{margin:0}
+.switch{font-weight:bold;font-size:16px;max-width:175px}
+.switch>.ava{background:#ffead3;width:40px;height:40px}
+.switch>svg{width:16px}
+.banner{background:linear-gradient(115deg,#ece6ff,#e3dbfc);border-radius:30px;margin-top:28px;padding:32px 5%;position:relative;isolation:isolate;overflow:hidden}
+.banner>div:first-child{width:48%}
+.banner h1{font-size:52px;letter-spacing:-2px;display:flex;align-items:center;gap:15px}
+.banner em{font: bold 25px Arial;color:#674ab4;background:#ffffffa8;width:34px;height:34px;text-align:center;border-radius:50%;line-height:34px;flex:none}
+.banner p{color:#585272;margin:5px 0 23px;font-size:17px}
+.pills{display:flex;gap:12px}
+.pills button{border-radius:40px;background:#ffffffcb;padding:10px 16px;font-weight:600;font-size:14px}
+.pills svg{width:17px}
+.scene,.marks{position:absolute;right:2%;top:0;width:54%;height:100%;display:grid;place-items:center;z-index:-1}
+.scene{mix-blend-mode:multiply}
+.bengal{width:min(80%,406px);aspect-ratio:2;background:url(simba.webp) top/100% auto no-repeat}
+.scene img,.scene svg{position:absolute;width:185px;height:185px;object-fit:cover;border-radius:50%}
+.daybar{display:flex;align-items:center;justify-content:space-between;margin:28px 0 18px}
+.daybar h2{font-size:28px;letter-spacing:-.9px;margin-right:8px}
+.daybar h2:first-letter{text-transform:uppercase}
+.daybar .row{gap:7px}
+.daybar .row button,.addIcon{background:#fff;border-radius:50%;width:35px;height:35px;border:1px solid var(--line)}
+.daybar button:disabled{opacity:.42}
+.btn.main{background:#7956d6;font-weight:600;padding:12px 21px}
+.tiles,.pair{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.pair{grid-template-columns:1fr 1fr}
+.tile{border-radius:24px;padding:20px 21px;text-align:left;position:relative;isolation:isolate;transition:transform .18s;display:grid;align-content:space-between;min-height:163px}
+.t0{background:#def4e7}.t1{background:#e0f0ff}.t2{background:#ede6ff}.t3{background:#ffe5e8}
+.tile strong{font-size:17px;letter-spacing:-.4px}
+.tile b{display:block;font-size:29px;letter-spacing:-1px;line-height:1.12;width:63%;margin-top:20px}
+.t3 b{font-size:23px}
+.tile small{color:#635f71}
+.art{display:block;width:44px;aspect-ratio:1;background:url(simba.webp) 0 83%/400% auto no-repeat;mix-blend-mode:multiply;flex:none}
+.a1{background-position:33.33% 83%}.a2{background-position:66.66% 83%;clip-path:polygon(0 9%,84% 9%,100% 30%,100% 100%,0 100%)}.a3{background-position:100% 83%}
+.tile .art{position:absolute;bottom:15px;right:13px;width:34%;z-index:-1}
+.addIcon{position:absolute;right:15px;top:15px;border:none;background:#ffffffcd;width:31px;height:31px}
+.daily{margin-top:22px;grid-template-columns:1.3fr 1fr}
+.card{border:1px solid var(--line);box-shadow:0 3px 12px #33206804;padding:18px 24px 24px}
+h2{letter-spacing:-.6px}
+h2 svg{color:var(--coral);vertical-align:-3px;margin-right:4px;width:23px;height:23px}
+.link{font-size:14px;font-weight:600}
+.placeholder{background:#faf9fd;border-radius:17px;min-height:130px;display:grid;align-content:center;gap:5px}
+.placeholder span{color:var(--soft);font-size:14px}
+.log{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:9px 0;border-bottom:1px solid var(--line)}
+.log span{flex:1}.log small{display:block}.log svg{margin-left:auto;color:var(--soft);width:16px}
+.track{height:6px}.check{width:24px;height:24px;border:2px solid #d5cfe4;border-radius:50%;padding:0}
+.check.on{background:var(--coral);border-color:var(--coral)}
+@media(hover:hover){.tile:hover{transform:translateY(-3px)}button:hover:not(:disabled){filter:brightness(.96)}.log:hover{color:var(--coral)}}
+@media(max-width:980px){
+nav{position:fixed;bottom:0;left:0;max-width:none;width:100%;background:white;border-top:1px solid var(--line);border-radius:0;padding:7px 4px calc(7px + env(safe-area-inset-bottom));justify-content:space-evenly}
+nav button{display:grid;justify-items:center;gap:3px;padding:6px 1px;width:19%;font-size:12px;border-radius:16px}
+.tiles{gap:12px}.tile{padding:16px}.tile strong{font-size:15px}.tile .art{right:4px;bottom:27px}.addIcon{right:9px;top:11px;width:26px;height:26px}
+}
+@media(max-width:760px){
+.wrap{width:calc(100% - 32px)}.bar{min-height:62px;padding:7px 0}.logo{font-size:24px}.logo svg{width:30px}
+.banner{padding:21px 17px;margin-top:16px;border-radius:23px}.banner h1{font-size:34px;gap:6px}.banner em{font-size:18px;width:24px;height:24px;line-height:24px}
+.banner p{font-size:13px;margin:6px 0 16px}.banner>div:first-child{width:56%}
+.pills button{font-size:12px;padding:9px 10px;gap:4px}.pills button+button{display:none}
+.scene{right:-2%;width:53%}.scene img,.scene svg{width:120px;height:120px}.bengal{width:96%}.marks{display:none}
+.daybar{margin:18px 0 12px}.daybar h2{font-size:19px;margin:0;letter-spacing:-.65px}.daybar .row{gap:3px}
+.daybar .row button{width:30px;height:33px;border:none;background:none}.daybar .btn.main{padding:10px 12px}.daybar .btn span{display:none}
+.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{border-radius:19px;min-height:132px;padding:14px}.tile b{font-size:23px}.t3 b{font-size:17px}.tile small{font-size:12px}
+.tile .art{width:min(35%,80px);right:6px;bottom:20px}.daily{grid-template-columns:1fr;gap:16px;margin-top:14px}.card{padding:12px 16px 18px}.moods button{font-size:11px}.moods{gap:1px}
+}
+@media(max-width:370px){.tile strong{font-size:13px}.tile{padding:12px 9px}.daybar h2{font-size:17px}.daybar .row button{width:24px}.addIcon{width:22px;height:22px;right:5px}.wrap{width:calc(100% - 22px)}nav button{font-size:10px}}
+.a1{clip-path:inset(0 19% 0 12%)}
+.a2{background-size:346% auto;background-position:64% 84%;clip-path:polygon(0 0,95% 0,95% 24%,100% 30%,100% 100%,0 100%)}
+.a3{clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 79%,6% 60%,0 38%)}
+.tile small{max-width:68%}
+@media(max-width:760px){.tile .art{bottom:29px}.tile small{max-width:100%}.tile b{margin:10px 0}.daybar .btn.main{flex:none}.tile strong{letter-spacing:-.65px}}
+@media(max-width:760px){.scene{right:1%;width:51%}}
