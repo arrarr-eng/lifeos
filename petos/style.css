@@ -263,10 +263,11 @@ section.card>.row.between h2,.passport>.row.between h2{flex:1}
 .trkName .ti{width:34px;height:34px}
 .opts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 220px}
 .opt{min-height:44px;padding:8px 16px;border-radius:30px;font-weight:500;box-shadow:inset 0 0 0 2px var(--line);background:var(--bg)}
-.opt[aria-pressed=true]{background:var(--c);color:#fff;box-shadow:none}
+.opt[aria-pressed=true]{background:var(--c);color:#1d1b16;box-shadow:none}
+.opt[aria-pressed=true][style*=d92d20]{color:#fff}
 .alert{display:flex;align-items:center;gap:14px;border-radius:20px;padding:14px 18px;font-weight:500;background:var(--card)}
 .alert .ti{width:34px;height:34px}
-.alert.bad{background:var(--coral);color:#fff}
+.alert.bad{background:#c8321f;color:#fff}
 .alert.bad .ti{background:#fff;border-radius:50%;padding:3px}
 .alert.warn{background:var(--coralSoft);color:var(--ink);border-radius:20px;padding:14px 18px}
 .mo .ti,.yr .ti{width:16px;height:16px}
@@ -278,3 +279,23 @@ span.ev{min-height:32px}
 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--c);border-radius:10px;padding:2px 9px;vertical-align:middle}
 .cal>.row.between>div:first-child{flex:1 1 180px}
 @media(min-width:761px){.mo .ti{width:22px;height:22px}}
+
+/* уход: расходники */
+.track.ok span{background:#2e9e4f}
+.track.order span{background:#e8730c}
+.alert.acts{flex-wrap:wrap}
+.alert.acts p{flex:1 1 200px}
+.alert .mk{--z:34px}
+.alert.bad .btn{background:#fff;color:var(--ink)}
+.formMsg{color:var(--coral);font-weight:500}
+.formMsg:empty{display:none}
+.sup p{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.alert p{overflow-wrap:anywhere;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cal .round.small{width:44px;height:44px}
+.cal .btn.small,.seg button{min-height:44px}
+.wk .mini{width:44px;height:44px}
+.wk>div{grid-template-columns:4.2em minmax(0,1fr) 44px}
+#tsForm label{min-height:44px}
+@media(max-width:480px){nav{gap:2px;padding:5px}nav button{padding:8px;font-size:13px;gap:5px}nav [data-r=pet]{padding-left:5px}}

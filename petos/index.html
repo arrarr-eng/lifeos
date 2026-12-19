@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PetOS</title>
-<meta name="claude:search" content="PetOS — приложение для домашнего питомца и его хозяина: регистрация с породой и окрасом кошки, трекер самочувствия (стул, рвота, вода, еда) с календарём, уход, прогулки с таймером, электронный ветпаспорт с прививками, обработками, болезнями и питанием, календарём со значками на неделю, месяц и год, общие занятия и фотодневник моментов. Вкладка с кличкой открывает паспорт питомца с аватаркой в настраиваемой рамке. Яркий дизайн цвета теннисного мяча с коралловыми акцентами и рисованным портретом собаки или кошки. Похоже на трекер ухода за собакой или кошкой и ветеринарную карту в одном.">
+<meta name="claude:search" content="PetOS — приложение для домашнего питомца и его хозяина: регистрация с породой и окрасом кошки, трекер самочувствия (стул, рвота, вода, еда) с календарём, учёт расходников с датой заказа, прогулки, электронный ветпаспорт с прививками, обработками, болезнями и питанием, календарём со значками на неделю, месяц и год, общие занятия и фотодневник моментов. Вкладка с кличкой открывает паспорт питомца с аватаркой в настраиваемой рамке. Яркий дизайн цвета теннисного мяча с коралловыми акцентами. Похоже на трекер ухода за собакой или кошкой и ветеринарную карту в одном.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -21,11 +21,13 @@
   <button data-r="pet">Питомец</button>
   <button data-r="today">Сегодня</button>
   <button data-r="health">Здоровье</button>
+  <button data-r="care">Уход</button>
   <button data-r="together">Вместе</button>
 </nav>
 <footer class="wrap foot" id="foot"></footer>
 <dialog id="box"><button class="x" aria-label="Закрыть" onclick="box.close()">×</button><div id="boxBody"></div></dialog>
 <div id="toast" role="status"></div>
+<div id="say" class="sr" role="alert"></div>
 <script src="cats.js"></script>
 <script src="app.js"></script>
 </body>
