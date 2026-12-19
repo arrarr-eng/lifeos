@@ -4,25 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PetOS</title>
-<meta name="claude:search" content="PetOS — приложение для домашнего питомца и его хозяина: регистрация с породой и окрасом кошки, ежедневный уход, прогулки с таймером, настроение питомца, вес, прививки и обработки с напоминаниями, общие занятия и фотодневник моментов. Яркий дизайн цвета теннисного мяча с коралловыми акцентами и рисованным портретом собаки или кошки. Похоже на трекер ухода за собакой или кошкой и ветеринарную карту в одном.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap bar">
-    <b class="logo">Pet<span>OS</span></b>
+    <img class="word" src="word.webp" alt="PetOS"><nav id="nav" hidden>
+  <button data-r="today">Сегодня</button>
+  <button data-r="health">Здоровье</button>
+  <button data-r="stock">Запасы</button>
+  <button data-r="pet">Профиль</button>
+</nav>
     <div id="pets" class="pets"></div>
   </div>
 </header>
 <main id="main"><p class="wrap loading">Открываем PetOS…</p></main>
-<nav id="nav" hidden>
-  <button data-r="today">Сегодня</button>
-  <button data-r="health">Здоровье</button>
-  <button data-r="together">Вместе</button>
-  <button data-r="pet">Профиль</button>
-</nav>
 <footer class="wrap foot" id="foot"></footer>
 <dialog id="box"><button class="x" aria-label="Закрыть" onclick="box.close()">×</button><div id="boxBody"></div></dialog>
 <div id="toast" role="status"></div>
@@ -30,3 +26,4 @@
 <script src="app.js"></script>
 </body>
 </html>
+

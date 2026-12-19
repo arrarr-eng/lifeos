@@ -14,7 +14,6 @@ const diff = (a, b) => Math.round((asDate(a) - asDate(b)) / 864e5)
 const fmt = (k, opt = { day: 'numeric', month: 'long' }) => asDate(k).toLocaleDateString('ru', opt)
 const uid = () => Math.random().toString(36).slice(2, 10)
 const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, l = m % 10; return m > 10 && m < 20 ? c : l === 1 ? a : l > 1 && l < 5 ? b : c }
-const wd = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 
 // ---------- справочники ----------
 const SPECIES = { cat: 'Кошка', dog: 'Собака', other: 'Другой питомец' }
@@ -26,11 +25,6 @@ const CARE = {
 const MOODS = ['Вяло', 'Тревожно', 'Спокойно', 'Игриво', 'Радостно']
 // Вид процедуры: название, повтор в днях по умолчанию (0 — без повтора)
 const KINDS = [['Прививка', 365], ['Обработка от блох и клещей', 30], ['Глистогонка', 90], ['Осмотр ветеринара', 365], ['Лекарство', 0], ['Груминг', 60], ['Стрижка когтей', 21], ['Другое', 0]]
-const IDEAS = {
-  dog: [['Новый маршрут', 'Пройдите там, где ещё не гуляли. Новые запахи утомляют собаку не хуже долгой пробежки.'], ['Найди лакомство', 'Спрячь пять кусочков корма по квартире или в траве и дай команду «ищи».'], ['Пять минут дрессировки', 'Выбери одну новую команду и повторяй её по пять минут в день всю неделю.'], ['Фотосессия', 'Сделайте серию снимков на прогулке — и добавь лучший в моменты.'], ['Встреча с друзьями', 'Договорись о совместной прогулке с другой собакой, которую твой питомец знает.'], ['Массаж и вычёсывание', 'Десять спокойных минут с щёткой: заодно проверь кожу, уши и лапы.']],
-  cat: [['Охота за пером', 'Десять минут с удочкой-дразнилкой перед ужином — так кошка «ловит» свою еду.'], ['Коробка-крепость', 'Поставь картонную коробку с прорезанными окошками и брось внутрь игрушку.'], ['Окно в мир', 'Устрой место у окна: плед на подоконнике или полка — кошачий телевизор готов.'], ['Кликер', 'Научи кошку давать лапу или садиться по сигналу кликера за лакомство.'], ['Тихий час', 'Полчаса рядом без телефона: просто гладь, если кошка сама придёт.'], ['Новая текстура', 'Предложи когтеточку из другого материала или новую игрушку с мятой.']],
-  other: [['Обогащение среды', 'Переставь домик и добавь новую безопасную игрушку или тоннель.'], ['Время вместе', 'Десять спокойных минут рядом, чтобы питомец привыкал к рукам и голосу.'], ['Свежая зелень', 'Узнай, какую зелень можно твоему питомцу, и предложи маленький кусочек.'], ['Генеральная уборка', 'Обнови подстилку и вымой поилку — отметь в моментах, как прошло.']]
-}
 
 // ---------- рисунки ----------
 const furs = ['#c98b4f', '#2b2622', '#e9e2d4', '#8a8f96', '#e0a253', '#7a4a2c']
@@ -105,7 +99,16 @@ function drawPet(p, big) {
   const neck = big ? `<path d="M48 200Q52 150 100 150Q148 150 152 200Z" fill="${f}"/><rect x="64" y="160" width="72" height="11" rx="5" fill="#f2503c"/><circle cx="100" cy="178" r="8" fill="#e3f24c" stroke="${dark}" stroke-width="2"/>` : ''
   return `<svg viewBox="0 ${big ? 0 : 10} 200 ${big ? 200 : 180}" aria-hidden="true">${neck}${body}</svg>`
 }
-const icons = { check: 'M5 12l5 5L20 6', trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3', pen: 'M4 16 17 3l4 4L8 20l-5 1Z', paw: 'M12 13c-3 0-6 3-6 5.5S8 21 12 19.5 18 21 18 18.5 15 13 12 13ZM6 9a2 2.5 0 1 0 .1 0M18 9a2 2.5 0 1 0 .1 0M9.5 4a2 2.5 0 1 0 .1 0M14.5 4a2 2.5 0 1 0 .1 0' }
+const icons = {
+  left:'M15 6l-6 6 6 6', right:'M9 6l6 6-6 6', down:'M6 9l6 6 6-6',plus:'M5 12h14M12 5v14',
+  scale:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M7 8q5-4 10 0M12 11l2-3',
+  cal:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4',
+  today:'M3 10l9-8 9 8v9q0 2-2 2h-4v-7H9v7H5q-2 0-2-2Z',
+  health:'M3 12C-1 4 8 0 12 6c4-6 13-2 9 6l-9 9-6-6M2 12h6l2-3 3 6 2-3h4',
+  stock:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M8 5l9 5',
+  pet:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ check: 'M5 12l5 5L20 6', trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3', pen: 'M4 16 17 3l4 4L8 20l-5 1Z', paw: 'M12 13c-3 0-6 3-6 5.5S8 21 12 19.5 18 21 18 18.5 15 13 12 13ZM6 9a2 2.5 0 1 0 .1 0M18 9a2 2.5 0 1 0 .1 0M9.5 4a2 2.5 0 1 0 .1 0M14.5 4a2 2.5 0 1 0 .1 0' }
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const face = i => { const m = ['M8 17q4-2 8 0', 'M8 17q4-3 8 0', 'M8 16h8', 'M8 15q4 3 8 0', 'M7 14q5 6 10 0'][i]; return `<svg class="face" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="${m}"/></svg>` }
 const img = ref => !ref ? '' : String(ref).startsWith('data:image/') ? ref : '/_blob/' + encodeURIComponent(ref)
@@ -129,13 +132,18 @@ async function boot() {
     try { const s = await remote.get(); if (s.exists) loaded = JSON.parse(s.data().j) } catch { remote = null }
   }
   if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(LS) || 'null') } catch { } }
+  if (!loaded) {
+    S.pets.push({id:'simba',name:'Симба',breed:'Бенгальская',species:'cat',sex:'m',care:[...CARE.cat],weights:[],coat:{col:'Коричневый (браун)',pat:'Розетки'}})
+    S.cur='simba'
+  }
+  document.querySelectorAll('#nav button').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.r)))
   if (loaded && Array.isArray(loaded.pets)) { S = { ...blank(), ...loaded }; S.owner = { ...blank().owner, ...S.owner } }
   $('#foot').textContent = remote ? 'Данные сохраняются в твоём аккаунте Claude и видны только тебе.' : 'Данные хранятся в этом браузере. Чтобы они не потерялись, время от времени сохраняй копию в профиле.'
   render()
 }
 
 function save() {
-  try { localStorage.setItem(LS, JSON.stringify(S)) } catch { }
+  try { localStorage.setItem(LS, JSON.stringify(S)) } catch { toast('Запись не сохранена. Проверь место в браузере.') }
   clearTimeout(saveTimer)
   if (remote) saveTimer = setTimeout(() => remote.set({ j: JSON.stringify(S), at: Date.now() }).catch(() => toast('Не удалось сохранить. Проверь соединение.')), 500)
 }
@@ -147,64 +155,338 @@ function open(title, html) { boxBody.innerHTML = `<h2>${title}</h2>` + html; if 
 const pet = () => S.pets.find(p => p.id === S.cur) || S.pets[0]
 const dayOf = (k, p = pet()) => ((S.days[k] ??= {})[p.id] ??= { care: [], mood: 0, walks: [], note: '' })
 const peek = (k, p = pet()) => S.days[k]?.[p.id] || { care: [], mood: 0, walks: [], note: '' }
-const ageText = b => { if (!b) return ''; const d = new Date(), x = asDate(b); let m = (d.getFullYear() - x.getFullYear()) * 12 + d.getMonth() - x.getMonth() - (d.getDate() < x.getDate()); if (m < 0) return ''; return m < 12 ? m + ' ' + plural(m, 'месяц', 'месяца', 'месяцев') : Math.floor(m / 12) + ' ' + plural(Math.floor(m / 12), 'год', 'года', 'лет') }
+function ageText(b,now=today()){
+  if(!b||b>now)return ''
+  const born=asDate(b), d=asDate(now)
+  if(!Number.isFinite(born.getTime()))return ''
+  const anniversary=Math.min(born.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate())
+  const months=(d.getFullYear()-born.getFullYear())*12+d.getMonth()-born.getMonth()-(d.getDate()<anniversary)
+  if(!months){
+    const days=diff(now,b)
+    return days===0?'Первый день':days+' '+plural(days,'день','дня','дней')
+  }
+  const y=Math.floor(months/12),m=months%12
+  return [y?y+' '+plural(y,'год','года','лет'):'',m?m+' '+plural(m,'месяц','месяца','месяцев'):''].filter(Boolean).join(' ')
+}
+function editBirth(){
+  const p=pet()
+  open('Дата рождения · '+esc(p.name),`<form id="birthForm">
+    <label>Дата рождения<input type="date" id="birthDate" max="${today()}" required value="${esc(p.birth)}"></label>
+    <output id="agePreview" for="birthDate"></output>
+    <button class="btn main">Сохранить</button></form>`)
+  const field=$('#birthDate')
+  field.oninput=()=>{
+    $('#agePreview').textContent=field.value&&field.validity.valid?'Возраст сегодня · '+ageText(field.value):'Возраст рассчитается автоматически'
+  }
+  field.oninput()
+  $('#birthForm').onsubmit=e=>{
+    e.preventDefault()
+    if(!field.checkValidity())return
+    p.birth=field.value
+    box.close()
+    commit()
+  }
+}
 const lastWeight = p => p.weights?.length ? p.weights[p.weights.length - 1] : null
-const walkMin = (k, p) => peek(k, p).walks.reduce((a, w) => a + w.min, 0)
-const careDone = (k, p) => { const d = peek(k, p); return p.care.length && p.care.every(c => d.care.includes(c)) }
-function streak(p) { let n = 0, k = today(); if (!careDone(k, p)) k = shift(k, -1); while (careDone(k, p)) { n++; k = shift(k, -1) } return n }
-function points(p) { let n = 0; for (const k in S.days) { const d = S.days[k][p.id]; if (d) n += d.care.length + d.walks.length + (d.mood ? 1 : 0) } return n + 2 * S.moments.filter(m => m.pet === p.id).length }
 const dueList = p => S.health.filter(h => h.pet === p.id && h.due).sort((a, b) => a.due.localeCompare(b.due))
 function dueTag(k) { const n = diff(k, today()); return n < 0 ? `<span class="due late">просрочено на ${-n} ${plural(-n, 'день', 'дня', 'дней')}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : n <= 14 ? `<span class="due soon">через ${n} ${plural(n, 'день', 'дня', 'дней')}</span>` : `<span class="due">${fmt(k)}</span>` }
 
 // ---------- отрисовка ----------
+const fabrics = ['Бенгал','Оленёнок','Белый тигр','Карамель','Шоколад','Зебра','Ирбис','Ваниль','Зефир']
+function matchFur(p){
+  if(p.species!=='cat') return [0,4,7,2,0,4][furs.indexOf(p.fur)] ?? 7
+  const c=p.coat||{}, color=(c.col||p.color||'').toLowerCase()
+  const pattern=(c.pat||'').toLowerCase()
+  if(color==='белый')return 7
+  if(c.white && c.white!==CAT_NO_WHITE) return /чёрн/.test(color)?5:3
+  const pale=/снеж|серебр|голуб|лилак|лилов|дымч|бел|крем/.test(color)
+  const striped=/полос|тигр|макрел|мрамор/.test(pattern)
+  if(/пятн|розет/.test(pattern)||p.breed==='Бенгальская')return pale?6:0
+  if(striped)return pale?2:5
+  if(/череп|трёхцвет/.test(color))return 3
+  if(/чёрн|шокол|уголь|собол/.test(color))return 4
+  if(/золот|рыж|корич|красн/.test(color))return 0
+  return pale?7:1
+}
+const furChoice=p=>Number.isInteger(p.fabric)&&fabrics[p.fabric]?p.fabric:-1
+const texture=i=>'url("fur'+i+'.webp")'
+function applyFur(p,choice=furChoice(p)){
+  const i=choice===-1?matchFur(p):choice
+  document.documentElement.style.setProperty('--coat',texture(i))
+}
+function chooseFur(){
+  const p=pet(), auto=matchFur(p)
+  let current=furChoice(p)
+  open('Мех для фона',`<div class="fabricPicker">
+    <div class="preview"><span>${esc(p.name)}</span></div>
+    <button class="autoFur" data-fabric="-1">По окрасу питомца <small>${fabrics[auto]}</small></button>
+    <div class="samples">${fabrics.map((name,i)=>`<button data-fabric="${i}"><img alt="" src="fur${i}.webp">${name}</button>`).join('')}</div>
+    <button class="btn main" id="setFur">Сохранить</button></div>`)
+  const choices=box.querySelectorAll('[data-fabric]')
+  function preview(i){
+    current=i
+    applyFur(p,i)
+    choices.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.fabric===i)))
+  }
+  choices.forEach(b=>b.onclick=()=>preview(+b.dataset.fabric))
+  preview(current)
+  box.addEventListener('close',()=>applyFur(pet()),{once:true})
+  $('#setFur').onclick=()=>{p.fabric=current;box.close();commit()}
+}
+
 function render() {
   if (!S.pets.length) return welcome()
   if (!S.pets.some(p => p.id === S.cur)) S.cur = S.pets[0].id
-  if (!['today', 'health', 'together', 'pet'].includes(route)) route = 'today'
+  if (!['today', 'stock', 'health', 'pet'].includes(route)) route = 'today'
   $('#nav').hidden = false
   document.querySelectorAll('#nav button').forEach(b => b.dataset.r === route ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
-  $('#pets').innerHTML = S.pets.map(p => `<button class="chip" aria-pressed="${p.id === S.cur}" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('') + '<button class="chip add" data-act="newPet">+ Питомец</button>'
-  ;({ today: viewToday, health: viewHealth, together: viewTogether, pet: viewPet })[route]()
+  applyFur(pet())
+  $('#pets').innerHTML = `<button class="fabricBtn" data-act="chooseFur" aria-label="Выбрать фон"><i></i>Фон</button><button class="switch" data-act="switchPet">${ava(pet())}${esc(pet().name)}${ic('down')}</button>`
+  ;({ today: viewToday, stock: supplies, health: viewHealth, pet: viewPet })[route]()
   window.claude?.hot?.snapshot?.(() => ({ route }))
 }
 
 function hero(p, title, text, extra = '') {
   const w = lastWeight(p)
   return `<section class="hero"><div class="wrap heroIn"><div class="heroText"><small style="color:inherit">${fmt(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1>${title}</h1><p>${text}</p>
-  <div class="stats">${[[ageText(p.birth), 'возраст'], [w ? String(w.kg).replace('.', ',') + ' кг' : '', 'вес'], [streak(p) + ' ' + plural(streak(p), 'день', 'дня', 'дней'), 'полного ухода подряд'], ['Ур. ' + (1 + Math.floor(points(p) / 25)), 'дружбы']].filter(x => x[0]).map(([a, b]) => `<div class="stat"><b>${esc(a)}</b><span>${b}</span></div>`).join('')}</div>${extra}</div>
-  <div class="portrait">${p.photo ? `<img src="${esc(img(p.photo))}" alt="${esc(p.name)}">` : drawPet(p, true)}${S.walking?.pet === p.id ? '<span class="tag">гуляем!</span>' : ''}</div></div></section>`
+  <div class="stats">${[[ageText(p.birth), 'возраст'], [w ? String(w.kg).replace('.', ',') + ' кг' : '', 'вес']].filter(x => x[0]).map(([a, b]) => `<div class="stat"><b>${esc(a)}</b><span>${b}</span></div>`).join('')}</div>${extra}</div>
+  <div class="portrait">${p.photo ? `<img src="${esc(img(p.photo))}" alt="${esc(p.name)}">` : drawPet(p, true)}</div></div></section>`
 }
 
-function viewToday() {
-  const p = pet(), k = today(), d = peek(k, p), done = p.care.filter(c => d.care.includes(c)).length, due = dueList(p).filter(h => diff(h.due, k) <= 14)
-  const owner = S.owner.name ? ', ' + esc(S.owner.name) : ''
-  const msg = done === p.care.length && p.care.length ? `Всё сделано${owner}! ${esc(p.name)} под присмотром.` : `Привет${owner}. ${esc(p.name)}: сегодня отмечено ${done} из ${p.care.length} ${plural(p.care.length, 'дела', 'дел', 'дел')}.`
-  main.innerHTML = hero(p, esc(p.name) + ' и ты', msg) + `<div class="wrap grid">
+let selected = today()
+const categories = ['Питание','Вода','Стул','Рвота']
+const options = [['Поел','Сухой корм','Влажный корм','Лакомство','Другое'],['Выпил','Долили'],['Стул'],['Рвота']]
+const stool = ['Не указано','Обычный','Твёрдый','Мягкий','Жидкий','Со слизью','С кровью','Другое']
+const unit = ['г','мл']
+const amount = n => Number(n.toFixed(2)).toLocaleString('ru')
+const events = () => pet().events ||= []
+const stock = () => pet().stock ||= []
+const painting = i => '<i class="art a'+i+'" aria-hidden="true"></i>'
+const listOptions = (arr, value) => arr.map(x=>`<option ${x===value?'selected':''}>${esc(x)}</option>`).join('')
+const clock = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()) }
+function logForm(i,old,kind){
+  const n=Number(i)
+  open(categories[n],`<form id="entry">
+    <div class="pair"><label>Дата<input type="date" name="date" required max="${today()}" value="${old?.date||selected}"></label>
+    <label>Время<input type="time" required name="time" value="${old?.time||clock()}"></label></div>
+    <label>${['Корм','Вода','Событие','Состояние'][n]}<select name="kind">${listOptions(old&&!options[n].includes(old.kind)?[old.kind]:options[n],old?.kind||kind)}</select></label>
+    ${n<2?`<label>Количество, ${unit[n]}<input name="qty" type="number" step=".01" min=".01" inputmode="decimal" placeholder="Необязательно" value="${old?.qty??''}"></label>`:''}
+    ${n===2?`<label id="texture">Какой стул<select name="texture">${listOptions(stool,old?.texture)}</select></label>`:''}
+    <label>Комментарий<textarea name="note" maxlength="500" placeholder="${['Марка корма, вкус…','Из миски или фонтанчика…','Цвет, примеси…','Что заметили…'][n]}">${esc(old?.note)}</textarea></label>
+    <button class="btn main">Сохранить</button>${old?'<button type="button" class="link" id="remove">Удалить запись</button>':''}</form>`)
+  const f=$('#entry')
+  if(n===2){
+    f.kind.onchange=()=>$('#texture').style.display=f.kind.value==='Стул'?'grid':'none'
+    f.kind.onchange()
+  }
+  if(old) $('#remove').onclick=()=>{if(confirm('Удалить запись?')){events().splice(events().indexOf(old),1);box.close();commit()}}
+  f.onsubmit=e=>{
+    e.preventDefault()
+    const data=Object.fromEntries(new FormData(f))
+    if(data.kind!=='Стул'||data.texture==='Не указано')data.texture=''
+    if(data.kind==='Стул')delete dayOf(data.date).noStool
+    data.qty=data.qty?Number(data.qty):null
+    if(old)Object.assign(old,data)
+    else events().push({...data,n,id:uid()})
+    selected=data.date;box.close();commit()
+  }
+}
+function journal(rows,dates=false){
+  return rows.map(x=>`<button class="log" data-entry="${esc(x.id)}">${painting(x.n)}<span><b>${esc(x.kind)}${x.qty?' · '+amount(x.qty)+' '+unit[x.n]:''}${x.texture?' · '+esc(x.texture):''}</b><small>${esc(x.note)}</small></span><small>${dates?fmt(x.date)+' · ':''}${esc(x.time)}</small>${ic('pen')}</button>`).join('')
+}
+function historyLog(){
+  open('История действий',`<select id="filter"><option>Все записи</option>${listOptions(categories)}</select><div id="rows"></div>`)
+  const f=$('#filter')
+  f.onchange=()=>$('#rows').innerHTML=journal(sorted().filter(x=>!f.selectedIndex||trackIndex(x)===f.selectedIndex-1),true)||'<p class="muted">Пока нет записей</p>'
+  f.onchange()
+}
+const sorted=()=>events().slice().reverse().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))
+let period=0, metric=2
+const ranges=['Неделя','Месяц','Год']
+const labels=['Питание','Вода','Стул','Рвота']
+const quickKinds=['Поел','Выпил','Стул','Рвота']
+const trackIndex=x=>x.n===0?0:x.n===1&&x.kind==='Выпил'?1:x.n===2&&x.kind==='Стул'?2:x.n===3&&x.kind==='Рвота'?3:-1
+
+function quick(n){
+  const item={id:uid(),n,date:selected,time:clock(),kind:quickKinds[n],note:''}
+  if(n===2) delete dayOf(selected).noStool
+  events().push(item)
+  commit()
+}
+function marksByDay(rows){
+  const days=new Map()
+  for(const x of rows){
+    const i=trackIndex(x)
+    if(i<0)continue
+    if(!days.has(x.date))days.set(x.date,[0,0,0,0])
+    days.get(x.date)[i]++
+  }
+  return days
+}
+const shapes=[
+  '<path d="M2 12h20l-3 8H5z"/><circle cx="7" cy="8" r="3"/><circle cx="13" cy="6" r="3"/><circle cx="18" cy="9" r="2"/>',
+  '<path d="M12 1C9 6 4 11 4 15a8 8 0 0 0 16 0c0-4-5-9-8-14"/><path d="M8 14q-1 3 2 4" stroke="white" fill="none" stroke-width="2"/>',
+  '<path d="M5 22a4 4 0 0 1-1-8q-2-4 3-6c2-1 5-2 3-7 6 0 7 4 7 7q5 1 3 6a4 4 0 0 1-1 8Z"/><g fill="white"><ellipse cx="9" cy="13" rx="1.5" ry="2"/><ellipse cx="15" cy="13" rx="1.5" ry="2"/><path d="M8 17h8q-4 5-8 0"/></g>',
+  '<circle cx="12" cy="11" r="10"/><path stroke="white" fill="none" stroke-width="2" d="m6 7 3 2-3 2m12-4-3 2 3 2M8 16q4-5 8 0"/><path d="M9 16h6l2 7H7Z" stroke="white"/>'
+]
+const symbol=(i,active=true)=>`<svg aria-hidden="true" class="sym s${i} ${active?'':'off'}" fill="currentColor" viewBox="0 0 24 24">${shapes[i]}</svg>`
+const monday=k=>shift(k,-((asDate(k).getDay()+6)%7))
+const firstMonth=k=>k.slice(0,7)+'-01'
+function movePeriod(step){
+  if(period===0)return shift(selected,step*7)
+  const d=asDate(firstMonth(selected))
+  d.setMonth(d.getMonth()+step*(period===1?1:12))
+  return iso(d)
+}
+function calendar(){
+  const marks=marksByDay(events()), now=today()
+  const date=asDate(selected), year=date.getFullYear(), start=monday(selected)
+  const caption=period===0?fmt(start)+' – '+fmt(shift(start,6))+' '+shift(start,6).slice(0,4):period===1?fmt(selected,{month:'long',year:'numeric'}):year
+  const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')
+  function cell(k){
+    const a=marks.get(k)||[0,0,0,0], future=k>now
+    const desc=labels.map((l,i)=>l+' '+(a[i]||'нет записи')).join(', ')
+    const icons=a.map((v,i)=>`<span>${symbol(i,v)}${period===0&&v?'<b>'+v+'</b>':''}</span>`).join('')
+    return `<button data-pick="${k}" ${future?'disabled':''} aria-label="${fmt(k)}, ${desc}" aria-pressed="${selected===k}" class="${now===k?'now ':''}">${+k.slice(-2)}${future?'':'<span class="symbols">'+icons+'</span>'}</button>`
+  }
+  function month(k){
+    const d=asDate(k), n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
+    const first=(d.getDay()+6)%7
+    const content=Array.from({length:n},(_,i)=>{
+      const day=shift(k,i)
+      if(period===1)return cell(day)
+      const active=marks.get(day)?.[metric]
+      return `<i class="${day>now?'future':active?'s'+metric:''}"></i>`
+    }).join('')
+    return `<span class="dates">${period===1?head:''}${'<i></i>'.repeat(first)}${content}</span>`
+  }
+  const body=period===0?`<div class="dates">${head}${Array.from({length:7},(_,i)=>cell(shift(start,i))).join('')}</div>`:period===1?month(firstMonth(selected)):
+    `<div class="months">${Array.from({length:12},(_,i)=>{
+      const k=year+'-'+pad(i+1)+'-01'
+      return `<button data-month="${k}" ${k>now?'disabled':''}>${fmt(k,{month:'long'})}${month(k)}</button>`
+    }).join('')}</div>`
+  return `<section class="card tracker mode${period}">
+    <div class="calTop"><h2>Календарь</h2><div class="segments">${ranges.map((x,i)=>`<button data-mode="${i}" aria-pressed="${i===period}">${x}</button>`).join('')}</div></div>
+    <div class="period"><button data-move="-1" aria-label="Назад">${ic('left')}</button><b>${caption}</b><button data-move="1" aria-label="Вперёд" ${movePeriod(1)>now?'disabled':''}>${ic('right')}</button></div>
+    <div class="legend">${labels.map((x,i)=>period===2?`<button data-metric="${i}" aria-pressed="${metric===i}">${symbol(i)}${x}</button>`:`<span>${symbol(i)}${x}</span>`).join('')}</div>
+    ${body}
+    <div class="calFoot"><small>Серый — нет отметки.${period===2?' Выбери показатель и открой месяц.':''}</small><button class="link" data-shift="0">Сегодня</button></div>
+  </section>`
+}
+function alerts(rows,now=new Date()){
+  const k=iso(now), last=rows.find(x=>trackIndex(x)===2&&x.date<=k)
+  const hours=last?Math.floor((now-new Date(last.date+'T'+last.time))/36e5):null
+  const vomit=rows.filter(x=>trackIndex(x)===3&&x.date>=shift(k,-6)&&x.date<=k)
+  const repeat=vomit.length>1, days=new Set(vomit.map(x=>x.date)).size
+  const warning=hours>=48
+  const notes=[]
+  if(warning)notes.push('С последней отметки стула прошло '+hours+' ч. Проверь, не пропущена ли запись. Если стула действительно нет 48 часов, свяжись с ветеринаром сейчас.')
+  else if(hours>=24)notes.push('Прошли сутки без отметки стула. Проверь лоток и обнови дневник.')
+  if(repeat)notes.push('Повторная рвота за последние 7 дней. Эпизодов — '+vomit.length+', дней с рвотой — '+days+'. Свяжись с ветеринаром как можно скорее.')
+  else if(vomit[0]?.date===k)notes.push('Отмечена рвота. При повторении, вялости, отказе от еды или крови в рвоте срочно свяжись с ветеринаром.')
+  if(!notes.length)return ''
+  return `<div class="notice ${warning||repeat?'urgent':''}" role="alert"><b>Проверь сейчас · ${fmt(k)}</b>${notes.map(x=>'<p>'+x+'</p>').join('')}<small>Если кот тужится, а мочи мало или нет, немедленно в ветклинику.</small></div>`
+}
+function recordWeight(p,kg,d){
+  p.weights=(p.weights||[]).filter(x=>x.d!==d).concat({d,kg}).sort((a,b)=>a.d.localeCompare(b.d))
+}
+function guide(){
+  return `<details class="help"><summary>Справка · вода, обезвоживание и корм</summary>
+  <h3>Сколько воды нужно коту?</h3>
+  <p>Ориентир для здорового взрослого кота нормального телосложения — около 52 мл на кг в сутки. Это вода из миски, фонтанчика и еды вместе. Свежая вода должна быть доступна всегда.</p>
+  <p>За сутки сложи начальный объём и всё, что долили. Вычти остаток и учти проливы и испарение. При общей миске расход одного кота определить сложно. «+» отмечает один подход. Чтобы указать мл, открой запись в дневнике. Если вводишь общий объём один раз, не дублируй его по подходам.</p>
+  <p>Вода в корме ≈ съеденные граммы × влажность / 100. Например, в 85 г корма с влажностью 80% около 68 мл. Сложи влагу всех порций и выпитую воду. По числу подходов к миске обезвоживание определить нельзя.</p>
+  <h3>Как заметить обезвоживание?</h3>
+  <p>Обрати внимание на сухие или липкие дёсны, вялость, слабость и снижение аппетита. Если аккуратно приподнять кожу над лопатками, она обычно быстро расправляется. Медленное расправление — тревожный признак. У пожилых кошек этот тест менее надёжен.</p>
+  <p>Если подозреваешь обезвоживание или рвота повторяется, сразу свяжись с ветеринаром. Если кот тужится и мочи почти нет, срочно в клинику. Не жди предупреждения в приложении.</p>
+  <h3>Сколько дать сухого и влажного корма?</h3>
+  <p>Для здорового взрослого кота начальная оценка в ккал — 70 × вес в кг в степени 0,75 × коэффициент. После кастрации коэффициент 1,2, без неё — 1,4. Потребность зависит от активности и упитанности. При заболевании используй назначение врача.</p>
+  <p>Граммы каждого корма = его доля суточных калорий в ккал × 100 / ккал на 100 г. Например, при 200 ккал и делении поровну корм с 400 ккал/100 г даст 25 г сухого, а с 100 ккал/100 г — 100 г влажного. Это две части одного рациона. Лакомства тоже входят в суточные калории.</p>
+  <p>Напоминания видны только в открытом приложении.</p>
+  <a target="_blank" rel="noopener" href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/hydration">Cornell · Вода</a> · <a target="_blank" rel="noopener" href="https://www.merckvetmanual.com/multimedia/table/daily-maintenance-energy-requirements-for-dogs-and-cats">Merck · Энергия</a></details>`
+}
+let removed=null
+function subtract(n){
+  const x=sorted().find(item=>item.date===selected&&trackIndex(item)===n)
+  if(!x)return
+  const list=events(),index=list.indexOf(x)
+  removed={x,index,list}
+  list.splice(index,1)
+  commit()
+  toast('Убрано · '+x.kind+' '+x.time)
+  const undo=document.createElement('button')
+  undo.textContent='Вернуть'
+  undo.onclick=()=>{
+    if(removed?.x===x&&events()===list){
+      list.splice(index,0,x);removed=null;commit()
+    }
+    $('#toast').classList.remove('on')
+  }
+  $('#toast').append(undo)
+}
+function tracking(rows,k){
+  const tiles=labels.map((name,n)=>{
+    const count=rows.filter(x=>trackIndex(x)===n).length
+    return `<section class="tile t${n}">
+      <strong>${name}</strong>
+      <div class="tally">${n===3?symbol(3):painting(n)}<b aria-live="polite">${count}</b></div>
+      <div class="stepper"><button data-minus="${n}" aria-label="Убрать последнюю отметку · ${name}" ${count?'':'disabled'}>−</button><button data-quick="${n}" aria-label="Добавить · ${name}">+</button></div>
+    </section>`
+  }).join('')
+  return `<div class="tiles">${tiles}</div><div class="liveAlerts" aria-live="polite">${alerts(sorted())}</div>${calendar()}${guide()}`
+}
+function dashboard(p,k){
+  const rows=sorted().filter(x=>x.date===k)
+  const w=lastWeight(p)
+  const date=fmt(k,{day:'numeric',month:'long',...(k.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})
+  const day=k===today()?'Сегодня':diff(today(),k)===1?'Вчера':fmt(k,{weekday:'long'})
+  const low=stock().filter(x=>x.left<=x.min).length
+  return `<div class="wrap">
+  <section class="banner">
+    <div><h1>${esc(p.name)} ${p.sex?'<em>'+(p.sex==='m'?'♂':'♀')+'</em>':''}</h1>
+    <p>${esc(p.breed||SPECIES[p.species])}${p.breed==='Бенгальская'?' кошка':''}${p.birth?'<span class="petAge">'+ageText(p.birth)+'</span>':''}</p>
+    <div class="pills"><button data-act="addWeight" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button class="birthday" data-act="editBirth" aria-label="Дата рождения${p.birth?' · '+esc(p.birth.split('-').reverse().join('.')):''}">${ic('cal')}${p.birth?esc(p.birth.split('-').reverse().join('.')):'Дата рождения'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
+    <div class="scene">${p.photo?`<img src="${esc(img(p.photo))}" alt="">`:p.breed==='Бенгальская'?'<div class="bengal"></div>':drawPet(p,true)}</div>
+    <svg class="marks" viewBox="0 0 600 200" fill="none" stroke="#9980dd" stroke-width="3" stroke-linecap="round"><path d="M56 96Q14 61 38 59Q49 59 53 73Q62 44 74 59Q82 68 56 96Z M530 55q16 0 17-22 0 21 17 22-16 0-17 20-1-20-17-20Z M412 25l4 15m-10-6 15-3 M90 145v20m-10-10h20 M190 21l-7-13m-4 21-14-6"/></svg>
+  </section>
+  <div class="daybar"><div class="row"><h2>${day}, ${date}</h2><button data-shift="-1" aria-label="Предыдущий день">${ic('left')}</button>
+  <button data-shift="1" aria-label="Следующий день" ${k>=today()?'disabled':''}>${ic('right')}</button><button data-act="date" aria-label="Выбрать дату">${ic('cal')}</button></div>
+  <button class="btn main" data-act="choose" aria-label="Добавить запись">${ic('plus')}<span>Добавить запись</span></button></div>
+  ${tracking(rows,k)}
+  ${low?`<button class="link" data-go="stock">Пора купить · ${low} →</button>`:''}
+  </div>`
+}
+function supplies(){
+  const all=stock(), low=all.filter(x=>x.left<=x.min)
+  main.innerHTML=`<div class="wrap"><div class="daybar"><h1>Запасы</h1><button class="btn main" data-act="supply">+ Добавить</button></div>
+  <div class="grid"><section class="card"><h2>Расходники</h2>${all.map((x,i)=>`<div class="item"><div><b>${esc(x.title)}</b><br><small>Осталось ${amount(x.left)} ${esc(x.unit)} · минимум ${amount(x.min)}</small></div><button class="btn small" data-stock="${i}">Изменить</button></div>`).join('')||'<button class="empty" data-act="supply">Добавить корм, наполнитель или другие запасы</button>'}</section>
+  <section class="card"><h2>Купить</h2>${low.map(x=>`<div class="item"><div>${esc(x.title)}</div><button data-stock="${all.indexOf(x)}" class="link">Пополнить</button></div>`).join('')||'<p class="muted">Здесь появятся расходники, когда остаток дойдёт до минимума.</p>'}</section></div></div>`
+}
+function supply(old){
+  open(old?'Изменить запас':'Новый запас',`<form id="supply"><label>Название<input name="title" maxlength="60" required pattern=".*\\S.*" value="${esc(old?.title)}"></label>
+  <label>Единица измерения<select name="unit">${listOptions(['шт.','г','кг','мл','л','уп.'],old?.unit)}</select></label>
+  <div class="pair">${['left','min'].map((key,i)=>`<label>${i?'Минимум':'Остаток'}<input type="number" step=".01" min="0" required name="${key}" value="${old?.[key]??0}"></label>`).join('')}</div>
+  <small>Укажи текущий остаток вручную. Кормления не списываются автоматически.</small>
+  <button class="btn main">Сохранить</button>${old?'<button type="button" id="remove" class="link">Удалить</button>':''}</form>`)
+  if(old)$('#remove').onclick=()=>{if(confirm('Удалить запас?')){stock().splice(stock().indexOf(old),1);box.close();commit()}}
+  $('#supply').onsubmit=e=>{e.preventDefault();const x=Object.fromEntries(new FormData(e.target));x.left=+x.left;x.min=+x.min;if(old)Object.assign(old,x);else stock().push(x);box.close();commit()}
+}
+
+function viewToday(){
+  const p=pet(), k=selected, d=peek(k), due=dueList(p).filter(h=>diff(h.due,today())<=14)
+  const rows=sorted().filter(x=>x.date===k)
+  main.innerHTML=dashboard(p,k)+`<div class="wrap grid daily">
   <div class="stack">
-    <div class="card"><div class="row between"><h2>Уход сегодня</h2><button class="link" data-act="editCare">Изменить список</button></div>
-      <div class="track" aria-hidden="true"><span style="width:${p.care.length ? 100 * done / p.care.length : 0}%"></span></div>
-      <div>${p.care.map((c, i) => `<div class="item"><button class="check ${d.care.includes(c) ? 'on' : ''}" aria-pressed="${d.care.includes(c)}" aria-label="${esc(c)}" data-care="${i}">${d.care.includes(c) ? ic('check') : ''}</button><div class="${d.care.includes(c) ? 'done' : ''}">${esc(c)}</div></div>`).join('') || '<button class="empty" data-act="editCare">Добавь первое дело</button>'}</div>
-    </div>
-    <div class="card"><h2>Как настроение?</h2><div class="moods">${MOODS.map((m, i) => `<button aria-pressed="${d.mood === i + 1}" data-mood="${i + 1}">${face(i)}${m}</button>`).join('')}</div></div>
-  </div>
-  <div class="stack">
-    <div class="card coral">${walkCard(p, k)}</div>
+    <div class="card"><h2>Как настроение?</h2><div class="moods">${MOODS.map((m,i)=>`<button aria-pressed="${d.mood===i+1}" data-mood="${i+1}">${face(i)}${m}</button>`).join('')}</div></div>
+  </div><div class="stack">
     <div class="card"><div class="row between"><h2>Скоро по здоровью</h2><button class="link" data-go="health">Все</button></div>
       ${due.map(h => `<div class="item"><div><b>${esc(h.title)}</b><br><small>${h.kind !== h.title ? esc(h.kind) : ''}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button></div>`).join('') || '<p class="muted">Ближайшие две недели ничего не запланировано.</p>'}
     </div>
-    <div class="card"><div class="row between"><h2>Заметка дня</h2>${d.note ? `<button class="link" data-act="note">Изменить</button>` : ''}</div>${d.note ? `<p>${esc(d.note)}</p>` : `<button class="empty" data-act="note">Аппетит, стул, поведение — всё, что стоит запомнить</button>`}</div>
-  </div></div>`
-}
-
-function walkCard(p, k) {
-  const w = S.walking, d = peek(k, p), mins = walkMin(k, p)
-  if (w) {
-    const who = S.pets.find(x => x.id === w.pet)
-    return `<h2>Гуляем: ${esc(who?.name || '')}</h2><div class="walkNow"><span class="timer" id="timer">0:00</span><button class="btn ink" data-act="stopWalk">Завершить</button><button class="link" data-act="cancelWalk">Отменить</button></div>`
-  }
-  return `<div class="row between"><h2>Прогулки</h2><b>${mins} мин сегодня</b></div>
-  <div class="row"><button class="btn main" data-act="startWalk">Начать прогулку</button><button class="btn ghost" data-act="addWalk">Записать вручную</button></div>
-  ${d.walks.map((x, i) => `<div class="item"><div>${esc(x.t)} · ${x.min} мин${x.km ? ' · ' + esc(x.km) + ' км' : ''}</div><button class="mini" aria-label="Удалить прогулку" data-delwalk="${i}">${ic('trash')}</button></div>`).join('')}`
+  </div></div>
+  <section class="wrap card activity">
+    <div class="row between"><h2>История действий</h2><button class="link" data-act="history">Вся история →</button></div>
+    ${journal(rows)||'<small>За этот день записей нет</small>'}
+  </section>`
 }
 
 function viewHealth() {
@@ -220,7 +502,7 @@ function viewHealth() {
       ${w.slice().reverse().slice(0, 6).map((x) => `<div class="item"><div>${fmt(x.d, { day: 'numeric', month: 'long', year: 'numeric' })}</div><b>${String(x.kg).replace('.', ',')} кг</b><button class="mini" aria-label="Удалить запись веса" data-delw="${esc(x.d)}">${ic('trash')}</button></div>`).join('') || '<button class="empty" data-act="addWeight">Запиши первый вес — так будет видно, как он меняется</button>'}
     </div>
     <div class="card"><h2>История</h2>${past.map(([d, h]) => `<div class="item"><div>${esc(h.title)}</div><small>${fmt(d, { day: 'numeric', month: 'short', year: 'numeric' })}</small></div>`).join('') || '<p class="muted">Здесь появятся выполненные процедуры.</p>'}</div>
-    <div class="card coral"><h2>Спросить Claude</h2><p>Вопрос о кормлении, поведении или уходе. Ответ учитывает вид, породу, возраст и вес питомца.</p><small>Это не замена ветеринару: при тревожных симптомах сразу обращайся в клинику.</small><button class="btn main" data-act="ask">Задать вопрос</button></div>
+    ${caps.sample?`<div class="card coral"><h2>Спросить Claude</h2><p>Вопрос о кормлении, поведении или уходе. Ответ учитывает вид, породу, возраст и вес питомца.</p><small>Это не замена ветеринару: при тревожных симптомах сразу обращайся в клинику.</small><button class="btn main" data-act="ask">Задать вопрос</button></div>`: ''}
   </div>`
   if (w.length > 1) { const el = $('#chart'); new ResizeObserver(() => drawChart(el, w)).observe(el) }
 }
@@ -233,27 +515,10 @@ function drawChart(el, w) {
     pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.kg)}" r="5" fill="var(--ink)"/>${i === 0 || i === pts.length - 1 || pts.length < 6 ? `<text x="${x(i)}" y="${y(p.kg) - 12}" text-anchor="middle">${esc(String(p.kg).replace('.', ','))}</text><text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(fmt(p.d, { day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')
 }
 
-function viewTogether() {
-  const p = pet(), keys = Array.from({ length: 7 }, (_, i) => shift(today(), i - 6)), mins = keys.map(k => walkMin(k, p)), top = Math.max(30, ...mins), total = mins.reduce((a, b) => a + b, 0)
-  const pts = points(p), lvl = 1 + Math.floor(pts / 25), ideas = IDEAS[p.species] || IDEAS.other, start = Math.floor(Date.now() / 864e5) % ideas.length
-  const moments = S.moments.filter(m => m.pet === p.id).sort((a, b) => b.d.localeCompare(a.d))
-  main.innerHTML = `<div class="wrap headline"><small>${esc(p.name)} и ${esc(S.owner.name || 'ты')}</small><h1>Вместе</h1><p class="muted">Прогулки идут в зачёт и тебе: за неделю вы двигались вместе ${total} ${plural(total, 'минуту', 'минуты', 'минут')}.</p></div>
-  <div class="wrap grid">
-    <div class="card"><div class="row between"><h2>Прогулки за неделю</h2><b>${total} мин</b></div>
-      <div class="bars">${keys.map((k, i) => `<div class="${k === today() ? 'today' : ''}"><b>${mins[i] || ''}</b><i style="height:${mins[i] ? 6 + 104 * mins[i] / top : 3}px"></i>${wd[asDate(k).getDay()]}</div>`).join('')}</div>
-    </div>
-    <div class="card"><h2>Уровень дружбы ${lvl}</h2><div class="track"><span style="width:${(pts % 25) * 4}%"></span></div><small>${pts} ${plural(pts, 'балл', 'балла', 'баллов')}. Балл за каждое дело ухода, прогулку и отметку настроения, два — за момент. Каждые 25 открывают новый уровень.</small>
-      <p>Полный уход ${streak(p)} ${plural(streak(p), 'день', 'дня', 'дней')} подряд.</p></div>
-    <div class="card coral"><h2>Чем заняться вместе</h2>${[0, 1, 2].map(j => ideas[(start + j) % ideas.length]).map(([t, d]) => `<div class="idea"><h3>${t}</h3><p>${d}</p><button class="btn small" data-idea="${esc(t)}">Сделали!</button></div>`).join('')}</div>
-  </div>
-  <div class="wrap headline"><div class="row between"><h2>Моменты</h2><button class="btn main" data-act="addMoment">Добавить момент</button></div></div>
-  <div class="wrap moments">${moments.map(m => `<article class="moment">${m.photo ? `<img src="${esc(img(m.photo))}" alt="" loading="lazy">` : ''}<div><small>${fmt(m.d, { day: 'numeric', month: 'long', year: 'numeric' })}</small><p>${esc(m.text)}</p><button class="mini" aria-label="Удалить момент" data-delm="${esc(m.id)}">${ic('trash')}</button></div></article>`).join('') || '<button class="empty" data-act="addMoment">Первая прогулка в снегу, новый трюк, смешная поза во сне — сохрани здесь</button>'}</div>`
-}
-
 function viewPet() {
   const p = pet()
   main.innerHTML = hero(p, esc(p.name), [SPECIES[p.species], p.breed, p.color, p.sex === 'f' ? 'девочка' : p.sex === 'm' ? 'мальчик' : ''].filter(Boolean).map(esc).join(' · ')) + `<div class="wrap grid">
-  <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
+  <div class="card"><div class="row between"><h2>Профиль питомца</h2><button class="fabricBtn" data-act="chooseFur"><i></i>Фон</button></div>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
     <div class="row"><button class="btn" data-act="editPet">Изменить</button><button class="btn ghost" data-act="photo">${p.photo ? 'Сменить фото' : 'Добавить фото'}</button></div></div>
   <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
     <small>Питомцев в PetOS: ${S.pets.length}. Переключайся между ними вверху экрана.</small></div>
@@ -342,7 +607,7 @@ function applyPet(p, data) {
 function welcome() {
   $('#nav').hidden = true; $('#pets').innerHTML = ''
   const p = { id: uid(), name: '', species: 'cat', care: [], weights: [] }
-  main.innerHTML = `<section class="welcome"><div class="wrap heroIn"><div class="heroText"><h1>Уход за питомцем без забытых дел</h1><p>Кормления, прививки, вес и общие моменты — в одном месте. Начнём со знакомства.</p>
+  main.innerHTML = `<section class="welcome"><div class="wrap heroIn"><div class="heroText"><h1>Уход за питомцем без забытых дел</h1><p>Кормления, прививки, вес и самочувствие — в одном месте. Начнём со знакомства.</p>
   <form id="first"><h2>Владелец</h2>${ownerFields(S.owner)}<h2>Питомец</h2>${petFields(p)}<button class="btn main">Зарегистрировать</button></form></div><div class="portrait" id="wPic"></div></div></section>`
   const read = wirePet(p, d => { $('#wPic').innerHTML = drawPet(d, true) })
   $('#first').onsubmit = e => {
@@ -365,20 +630,6 @@ function editPet(isNew) {
     if (isNew === 'add') { S.pets.push(p); S.cur = p.id; route = 'today' }
     box.close(); commit(); toast('Сохранено')
   }
-}
-
-function editCare() {
-  const p = pet()
-  open('Список ухода', `<p class="muted">Одно дело на строку. Отметки прошлых дней не пропадут.</p><form id="careForm"><textarea id="careText" style="min-height:200px">${esc(p.care.join('\n'))}</textarea><button type="button" class="link" id="careReset" style="justify-self:start">Вернуть список для вида «${SPECIES[p.species]}»</button><button class="btn main">Сохранить</button></form>`)
-  $('#careReset').onclick = () => { $('#careText').value = CARE[p.species].join('\n') }
-  $('#careForm').onsubmit = e => { e.preventDefault(); p.care = [...new Set($('#careText').value.split('\n').map(s => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 20); box.close(); commit() }
-}
-
-function addWalk(min = '') {
-  const now = new Date()
-  open('Прогулка', `<form id="walkForm"><div class="two"><label>Минут<input id="wMin" type="number" min="1" max="600" required value="${min}"></label><label>Километров<input id="wKm" type="number" min="0" max="100" step="0.1"></label></div>
-  <label>Время начала<input id="wT" type="time" value="${pad(now.getHours())}:${pad(now.getMinutes())}"></label><button class="btn main">Записать</button></form>`)
-  $('#walkForm').onsubmit = e => { e.preventDefault(); const m = Math.round(+$('#wMin').value); if (!(m > 0)) return; const d = dayOf(today()); d.walks.push({ min: m, t: $('#wT').value, km: $('#wKm').value ? +$('#wKm').value : 0 }); d.walks.sort((a, b) => a.t.localeCompare(b.t)); box.close(); commit(); toast('Прогулка записана') }
 }
 
 function healthForm(h) {
@@ -410,13 +661,7 @@ function healthDone(id) {
 function addWeight() {
   const w = lastWeight(pet())
   open('Вес · ' + esc(pet().name), `<form id="wForm"><div class="two"><label>Килограммов<input id="kg" type="number" min="0.01" max="150" step="0.01" required value="${w ? w.kg : ''}"></label><label>Дата<input id="kgD" type="date" max="${today()}" value="${today()}" required></label></div><button class="btn main">Записать</button></form>`)
-  $('#wForm').onsubmit = e => { e.preventDefault(); const kg = +(+$('#kg').value).toFixed(2), d = $('#kgD').value; if (!(kg > 0) || !d) return; const p = pet(); p.weights = (p.weights || []).filter(x => x.d !== d).concat({ d, kg }).sort((a, b) => a.d.localeCompare(b.d)); box.close(); commit() }
-}
-
-function note() {
-  const d = peek(today())
-  open('Заметка дня', `<form id="nForm"><textarea id="nText" maxlength="1000" placeholder="Плохо ел утром, вечером всё хорошо">${esc(d.note)}</textarea><button class="btn main">Сохранить</button></form>`)
-  $('#nForm').onsubmit = e => { e.preventDefault(); dayOf(today()).note = $('#nText').value.trim(); box.close(); commit() }
+  $('#wForm').onsubmit = e => { e.preventDefault(); const kg = +(+$('#kg').value).toFixed(2), d = $('#kgD').value; if (!(kg > 0) || !d) return; recordWeight(pet(),kg,d); box.close(); commit() }
 }
 
 // Фото: уменьшаем в браузере, затем загружаем в аккаунт (assets) или, без аккаунта, храним небольшим data:-URL.
@@ -441,17 +686,6 @@ function photo() {
     try { pet().photo = await storePhoto(e.target.files[0], 900); box.close(); commit() } catch { $('#phMsg').textContent = 'Не получилось открыть это фото. Попробуй JPEG или PNG.' }
   }
 }
-function addMoment(text = '') {
-  open('Новый момент', `<form id="mForm"><textarea id="mText" maxlength="600" required placeholder="Что произошло?">${esc(text)}</textarea><label>Дата<input id="mD" type="date" max="${today()}" value="${today()}"></label><label>Фото, если есть<input type="file" accept="image/*" id="mPh"></label><small id="mMsg"></small><button class="btn main">Сохранить</button></form>`)
-  $('#mForm').onsubmit = async e => {
-    e.preventDefault()
-    const f = $('#mPh').files[0], m = { id: uid(), pet: pet().id, d: $('#mD').value || today(), text: $('#mText').value.trim() }
-    if (!m.text) return
-    if (f) { $('#mMsg').textContent = 'Загружаем фото…'; try { m.photo = await storePhoto(f, 1200) } catch { $('#mMsg').textContent = 'Фото не загрузилось, сохраняю без него.' } }
-    S.moments.push(m); box.close(); route = 'together'; commit(); toast('+2 к дружбе')
-  }
-}
-
 // Спросить Claude (capability sample). Ответ — недоверенный текст, показываем через textContent.
 function ask() {
   const p = pet()
@@ -474,6 +708,11 @@ function ask() {
 // Файлы: календарь .ics и резервная копия JSON.
 async function deliver(filename, data, mime) {
   if (caps.downloads) { try { await caps.downloads.save({ filename, data, mimeType: mime }); return toast('Файл готов') } catch { } }
+  if ('download' in document.createElement('a')) {
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([data],{type:mime}))
+    link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return
+  }
   open('Скопируй содержимое', `<p class="muted">Скачивание недоступно в этом окне. Скопируй текст и сохрани его в файл ${esc(filename)}.</p><textarea id="dump" readonly style="min-height:220px">${esc(data)}</textarea><button class="btn main" id="copy">Скопировать</button>`)
   $('#copy').onclick = () => navigator.clipboard.writeText(data).then(() => toast('Скопировано'), () => { $('#dump').select(); toast('Выдели текст и скопируй') })
 }
@@ -490,33 +729,45 @@ function restore() {
   }
 }
 
-// ---------- прогулка с таймером ----------
-setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const s = Math.floor((Date.now() - S.walking.start) / 1000); el.textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60) }, 1000)
-
 // ---------- события ----------
 const actions = {
-  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore,
-  startWalk: () => { S.walking = { pet: pet().id, start: Date.now() }; commit() },
-  cancelWalk: () => { S.walking = null; commit() },
-  stopWalk: () => { const w = S.walking, m = Math.max(1, Math.round((Date.now() - w.start) / 6e4)), t = new Date(w.start), p = S.pets.find(x => x.id === w.pet) || pet(); S.walking = null; const d = dayOf(iso(t), p); d.walks.push({ min: m, t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }); commit(); toast('Прогулка ' + m + ' мин записана') },
+  chooseFur, editBirth,
+  switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
+  history:historyLog,supply:()=>supply(),
+  date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
+  choose:()=>open('Добавить запись',categories.map((x,i)=>`<button class="log" data-log="${i}">${painting(i)}${x}${ic('right')}</button>`).join('')),
+
+  newPet: () => editPet('add'), editPet: () => editPet(false), addHealth: () => healthForm(), addWeight, photo, ask, ics, restore,
   backup: () => deliver('PetOS-' + today() + '.json', JSON.stringify(S, null, 1), 'application/json'),
   delPet: () => { const p = pet(); open('Удалить ' + esc(p.name) + '?', `<p>Удалятся профиль, отметки ухода, процедуры и моменты этого питомца. Перед этим можно сохранить копию.</p><button class="btn main" id="yes">Удалить</button>`); $('#yes').onclick = () => { S.pets = S.pets.filter(x => x !== p); S.health = S.health.filter(h => h.pet !== p.id); S.moments = S.moments.filter(m => m.pet !== p.id); for (const k in S.days) delete S.days[k][p.id]; if (S.walking?.pet === p.id) S.walking = null; S.cur = S.pets[0]?.id || null; box.close(); route = 'today'; commit() } }
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return
   const ds = t.dataset
-  if (ds.r) { route = ds.r; location.hash = ds.r; render(); scrollTo(0, 0) }
+  if(ds.shift){selected=+ds.shift?shift(selected,+ds.shift):today();box.close();render();return}
+  if(ds.stock)return supply(stock()[+ds.stock])
+  if(ds.quick)return quick(+ds.quick)
+  if(ds.minus)return subtract(+ds.minus)
+  if(ds.mode){period=+ds.mode;render();return}
+  if(ds.metric){metric=+ds.metric;render();return}
+  if(ds.move){const k=movePeriod(+ds.move);selected=k>today()?today():k;render();return}
+  if(ds.pick||ds.month){
+    selected=ds.month||ds.pick
+    if(ds.month)period=1
+    render()
+    document.querySelector('.daybar')?.scrollIntoView({block:'start'})
+    return
+  }
+  if(ds.log)return logForm(ds.log,null,ds.kind)
+  if(ds.entry){const x=events().find(x=>x.id===ds.entry);return logForm(x.n,x)}
+  if (ds.r) { if(ds.r==='today'){selected=today();period=0} route = ds.r; location.hash = ds.r; render(); scrollTo(0, 0) }
   else if (ds.go) { route = ds.go; location.hash = ds.go; render(); scrollTo(0, 0) }
-  else if (ds.pet) { S.cur = ds.pet; commit() }
+  else if (ds.pet) { box.close(); S.cur = ds.pet; commit() }
   else if (ds.act && actions[ds.act]) actions[ds.act]()
-  else if (ds.care) { const c = pet().care[+ds.care], d = dayOf(today()); d.care = d.care.includes(c) ? d.care.filter(x => x !== c) : [...d.care, c]; commit() }
-  else if (ds.mood) { const d = dayOf(today()); d.mood = d.mood === +ds.mood ? 0 : +ds.mood; commit() }
-  else if (ds.delwalk) { dayOf(today()).walks.splice(+ds.delwalk, 1); commit() }
+  else if (ds.mood) { const d = dayOf(selected); d.mood = d.mood === +ds.mood ? 0 : +ds.mood; commit() }
   else if (ds.hdone) healthDone(ds.hdone)
   else if (ds.hedit) healthForm(S.health.find(h => h.id === ds.hedit))
   else if (ds.delw) { const p = pet(); p.weights = p.weights.filter(x => x.d !== ds.delw); commit() }
-  else if (ds.delm) { S.moments = S.moments.filter(m => m.id !== ds.delm); commit() }
-  else if (ds.idea) addMoment(ds.idea + '. ')
 })
 document.addEventListener('submit', e => {
   if (e.target.id !== 'ownerForm') return
@@ -525,5 +776,21 @@ document.addEventListener('submit', e => {
 addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r && r !== route) { route = r; render() } })
 addEventListener('claude:export', e => e.detail?.setRows?.('#main', S.moments.map(m => ({ Дата: m.d, Питомец: S.pets.find(p => p.id === m.pet)?.name || '', Момент: m.text }))))
 
+let lastDay=today()
+function refreshTracker(){
+  if(!S.pets.length||route!=='today'||box.open||document.hidden)return
+  if(lastDay!==today()&&selected===lastDay)selected=today()
+  const changed=lastDay!==today()
+  lastDay=today()
+  if(changed)render()
+  else {
+    const target=main.querySelector('.liveAlerts')
+    const html=alerts(sorted())
+    if(target&&target.innerHTML!==html)target.innerHTML=html
+  }
+}
+setInterval(refreshTracker,60000)
+document.addEventListener('visibilitychange',refreshTracker)
 boot()
 }
+
