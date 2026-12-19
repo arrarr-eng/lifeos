@@ -224,8 +224,8 @@ function hero(p, title, text, extra = '') {
 
 let selected = today()
 const categories = ['Питание','Вода','Лоток','Самочувствие']
-const options = [['Сухой корм','Влажный корм','Лакомство','Другое'],['Выпил','Долили'],['Стул','Моча'],['Всё хорошо','Вялость','Нет аппетита','Рвота','Другое']]
-const stool = ['Обычный','Твёрдый','Мягкий','Жидкий','Со слизью','С кровью','Другое']
+const options = [['Поел','Сухой корм','Влажный корм','Лакомство','Другое'],['Выпил','Долили'],['Стул','Моча'],['Всё хорошо','Вялость','Нет аппетита','Рвота','Другое']]
+const stool = ['Не указано','Обычный','Твёрдый','Мягкий','Жидкий','Со слизью','С кровью','Другое']
 const unit = ['г','мл']
 const amount = n => Number(n.toFixed(2)).toLocaleString('ru')
 const events = () => pet().events ||= []
@@ -233,13 +233,13 @@ const stock = () => pet().stock ||= []
 const painting = i => '<i class="art a'+i+'" aria-hidden="true"></i>'
 const listOptions = (arr, value) => arr.map(x=>`<option ${x===value?'selected':''}>${esc(x)}</option>`).join('')
 const clock = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()) }
-function logForm(i,old){
+function logForm(i,old,kind){
   const n=Number(i)
   open(categories[n],`<form id="entry">
     <div class="pair"><label>Дата<input type="date" name="date" required max="${today()}" value="${old?.date||selected}"></label>
     <label>Время<input type="time" required name="time" value="${old?.time||clock()}"></label></div>
-    <label>${['Корм','Вода','Событие','Состояние'][n]}<select name="kind">${listOptions(options[n],old?.kind)}</select></label>
-    ${n<2?`<label>Количество, ${unit[n]}<input name="qty" type="number" step=".01" min=".01" inputmode="decimal" required value="${old?.qty??''}"></label>`:''}
+    <label>${['Корм','Вода','Событие','Состояние'][n]}<select name="kind">${listOptions(options[n],old?.kind||kind)}</select></label>
+    ${n<2?`<label>Количество, ${unit[n]}<input name="qty" type="number" step=".01" min=".01" inputmode="decimal" placeholder="Необязательно" value="${old?.qty??''}"></label>`:''}
     ${n===2?`<label id="texture">Какой стул<select name="texture">${listOptions(stool,old?.texture)}</select></label>`:''}
     <label>Комментарий<textarea name="note" maxlength="500" placeholder="${['Марка корма, вкус…','Из миски или фонтанчика…','Цвет, примеси…','Что заметили…'][n]}">${esc(old?.note)}</textarea></label>
     <button class="btn main">Сохранить</button>${old?'<button type="button" class="link" id="remove">Удалить запись</button>':''}</form>`)
@@ -252,11 +252,12 @@ function logForm(i,old){
   f.onsubmit=e=>{
     e.preventDefault()
     const data=Object.fromEntries(new FormData(f))
-    if(data.kind!=='Стул')delete data.texture
-    if(data.qty)data.qty=Number(data.qty)
+    if(data.kind!=='Стул'||data.texture==='Не указано')data.texture=''
+    if(data.kind==='Стул')delete dayOf(data.date).noStool
+    data.qty=data.qty?Number(data.qty):null
     if(old)Object.assign(old,data)
     else events().push({...data,n,id:uid()})
-    selected=data.date;box.close();commit()
+    undoId=null;selected=data.date;box.close();commit()
   }
 }
 function journal(rows,dates=false){
@@ -268,11 +269,146 @@ function historyLog(){
   f.onchange=()=>$('#rows').innerHTML=journal(sorted().filter(x=>!f.selectedIndex||x.n===f.selectedIndex-1),true)||'<p class="muted">Пока нет записей</p>'
   f.onchange()
 }
-const sorted=()=>events().slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))
+const sorted=()=>events().slice().reverse().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))
+let period=0, metric=2, undoId=null
+const ranges=['Неделя','Месяц','Год']
+const labels=['Питание','Вода','Стул','Рвота']
+const quickKinds=['Поел','Выпил','Стул','Рвота']
+const trackIndex=x=>x.n===0?0:x.n===1&&x.kind==='Выпил'?1:x.n===2&&x.kind==='Стул'?2:x.n===3&&x.kind==='Рвота'?3:-1
+let previousAbsence=false
+function quick(n){
+  previousAbsence=n===2&&!!peek(selected).noStool
+  const item={id:uid(),n,date:selected,time:clock(),kind:quickKinds[n],note:''}
+  if(n===2) delete dayOf(selected).noStool
+  events().push(item)
+  undoId=item.id
+  commit()
+}
+function marksByDay(rows){
+  const days=new Map()
+  for(const x of rows){
+    const i=trackIndex(x)
+    if(i<0)continue
+    if(!days.has(x.date))days.set(x.date,[0,0,0,0])
+    days.get(x.date)[i]++
+  }
+  return days
+}
+const shapes=[
+  '<path d="M2 12h20l-3 8H5z"/><circle cx="7" cy="8" r="3"/><circle cx="13" cy="6" r="3"/><circle cx="18" cy="9" r="2"/>',
+  '<path d="M12 1C9 6 4 11 4 15a8 8 0 0 0 16 0c0-4-5-9-8-14"/><path d="M8 14q-1 3 2 4" stroke="white" fill="none" stroke-width="2"/>',
+  '<path d="M5 22a4 4 0 0 1-1-8q-2-4 3-6c2-1 5-2 3-7 6 0 7 4 7 7q5 1 3 6a4 4 0 0 1-1 8Z"/><g fill="white"><ellipse cx="9" cy="13" rx="1.5" ry="2"/><ellipse cx="15" cy="13" rx="1.5" ry="2"/><path d="M8 17h8q-4 5-8 0"/></g>',
+  '<circle cx="12" cy="11" r="10"/><path stroke="white" fill="none" stroke-width="2" d="m6 7 3 2-3 2m12-4-3 2 3 2M8 16q4-5 8 0"/><path d="M9 16h6l2 7H7Z" stroke="white"/>'
+]
+const symbol=(i,active=true)=>`<svg aria-hidden="true" class="sym s${i} ${active?'':'off'}" fill="currentColor" viewBox="0 0 24 24">${shapes[i]}</svg>`
+const monday=k=>shift(k,-((asDate(k).getDay()+6)%7))
+const firstMonth=k=>k.slice(0,7)+'-01'
+function movePeriod(step){
+  if(period===0)return shift(selected,step*7)
+  const d=asDate(firstMonth(selected))
+  d.setMonth(d.getMonth()+step*(period===1?1:12))
+  return iso(d)
+}
+function calendar(){
+  const marks=marksByDay(events()), now=today()
+  const date=asDate(selected), year=date.getFullYear(), start=monday(selected)
+  const caption=period===0?fmt(start)+' – '+fmt(shift(start,6))+' '+shift(start,6).slice(0,4):period===1?fmt(selected,{month:'long',year:'numeric'}):year
+  const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')
+  function cell(k){
+    const a=marks.get(k)||[0,0,0,0], future=k>now
+    const no=peek(k).noStool&&!a[2]
+    const desc=labels.map((l,i)=>l+' '+(a[i]||(i===2&&no?'не было':'нет записи'))).join(', ')
+    const icons=a.map((v,i)=>`<span>${symbol(i,v)}${period===0&&v?'<b>'+v+'</b>':''}</span>`).join('')
+    return `<button data-pick="${k}" ${future?'disabled':''} aria-label="${fmt(k)}, ${desc}" aria-pressed="${selected===k}" class="${now===k?'now ':''}${no?'absent ':''}">${+k.slice(-2)}${future?'':'<span class="symbols">'+icons+'</span>'}</button>`
+  }
+  function month(k){
+    const d=asDate(k), n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
+    const first=(d.getDay()+6)%7
+    const content=Array.from({length:n},(_,i)=>{
+      const day=shift(k,i)
+      if(period===1)return cell(day)
+      const active=marks.get(day)?.[metric]
+      return `<i class="${day>now?'future':active?'s'+metric:metric===2&&peek(day).noStool?'miss':''}"></i>`
+    }).join('')
+    return `<span class="dates">${period===1?head:''}${'<i></i>'.repeat(first)}${content}</span>`
+  }
+  const body=period===0?`<div class="dates">${head}${Array.from({length:7},(_,i)=>cell(shift(start,i))).join('')}</div>`:period===1?month(firstMonth(selected)):
+    `<div class="months">${Array.from({length:12},(_,i)=>{
+      const k=year+'-'+pad(i+1)+'-01'
+      return `<button data-month="${k}" ${k>now?'disabled':''}>${fmt(k,{month:'long'})}${month(k)}</button>`
+    }).join('')}</div>`
+  return `<section class="card tracker mode${period}">
+    <div class="calTop"><h2>Календарь</h2><div class="segments">${ranges.map((x,i)=>`<button data-mode="${i}" aria-pressed="${i===period}">${x}</button>`).join('')}</div></div>
+    <div class="period"><button data-move="-1" aria-label="Назад">${ic('left')}</button><b>${caption}</b><button data-move="1" aria-label="Вперёд" ${movePeriod(1)>now?'disabled':''}>${ic('right')}</button></div>
+    <div class="legend">${labels.map((x,i)=>period===2?`<button data-metric="${i}" aria-pressed="${metric===i}">${symbol(i)}${x}</button>`:`<span>${symbol(i)}${x}</span>`).join('')}</div>
+    ${body}
+    <div class="calFoot"><small>Серый — нет отметки. Оранжевый — стула не было.${period===2?' Выбери показатель и открой месяц.':''}</small><button class="link" data-shift="0">Сегодня</button></div>
+  </section>`
+}
+function alerts(rows,now=new Date()){
+  const k=iso(now), last=rows.find(x=>trackIndex(x)===2&&x.date<=k)
+  const hours=last?Math.floor((now-new Date(last.date+'T'+last.time))/36e5):null
+  const recent=[0,-1,-2].map(n=>shift(k,n))
+  const dry=recent.filter(d=>peek(d).noStool&&(!last||last.date<d)).length>=2
+  const vomit=rows.filter(x=>trackIndex(x)===3&&x.date>=shift(k,-6)&&x.date<=k)
+  const repeat=vomit.length>1, days=new Set(vomit.map(x=>x.date)).size
+  const warning=dry||hours>=48
+  const notes=[]
+  if(warning)notes.push(dry&&hours<48?'Два дня отмечены без стула. Если стула нет 48 часов, свяжись с ветеринаром сейчас.':'С последней отметки стула прошло '+hours+' ч. Проверь, не пропущена ли запись. Если стула действительно нет 48 часов, свяжись с ветеринаром сейчас.')
+  else if(hours>=24)notes.push('Прошли сутки без отметки стула. Проверь лоток и обнови дневник.')
+  if(repeat)notes.push('Повторная рвота за последние 7 дней. Эпизодов — '+vomit.length+', дней с рвотой — '+days+'. Свяжись с ветеринаром как можно скорее.')
+  else if(vomit[0]?.date===k)notes.push('Отмечена рвота. При повторении, вялости, отказе от еды или крови в рвоте срочно свяжись с ветеринаром.')
+  if(!notes.length)return ''
+  return `<div class="notice ${warning||repeat?'urgent':''}" role="alert"><b>Проверь сейчас · ${fmt(k)}</b>${notes.map(x=>'<p>'+x+'</p>').join('')}<small>Если кот тужится, а мочи мало или нет, немедленно в ветклинику.</small></div>`
+}
+function waterGoal(){
+  open('Выпитая вода',`<form id="goal">
+    <label>Ориентир на день, мл<input type="number" name="ml" inputmode="decimal" min="1" step="any" value="${esc(pet().waterGoal||'')}" placeholder="Не задан"></label>
+    <small>Укажи согласованный с ветеринаром объём питья из миски или фонтанчика. Влага из еды здесь не учитывается. Для отключения оставь поле пустым.</small>
+    <button class="btn main">Сохранить</button></form>`)
+  $('#goal').onsubmit=e=>{
+    e.preventDefault()
+    pet().waterGoal=Number(e.target.ml.value)||null
+    box.close()
+    commit()
+  }
+}
+function waterLine(rows){
+  const water=rows.filter(x=>trackIndex(x)===1)
+  const measured=water.filter(x=>x.qty>0)
+  const volume=measured.reduce((sum,x)=>sum+x.qty,0)
+  const goal=pet().waterGoal
+  const gap=water.length-measured.length
+  return `<div class="waterLine"><span>${symbol(1)} ${measured.length?amount(volume)+' мл':'Объём не указан'}${goal?' из '+amount(goal)+' мл':''}</span>
+    <button class="link" data-act="waterGoal">${goal?'Изменить':'Задать ориентир'}</button>
+    ${goal?'<progress aria-label="Измерено за день" value="'+volume+'" max="'+Number(goal)+'"></progress>':''}
+    ${gap?'<small>Без объёма — '+gap+'. Нажми на запись в дневнике, чтобы добавить мл.</small>':''}</div>`
+}
+function tracking(rows,k){
+  const undo=rows.find(x=>x.id===undoId)
+  const tiles=labels.map((name,n)=>{
+    const a=rows.filter(x=>trackIndex(x)===n)
+    const total=a.reduce((s,x)=>s+(x.qty||0),0)
+    const count=a.length
+    const sub=total?amount(total)+' '+unit[n]+(a.some(x=>!x.qty)?' + без объёма':''):count?'В '+a[0].time:n===2&&peek(k).noStool?'Стула не было':'Нет отметок'
+    return `<button class="tile t${n}" data-quick="${n}" aria-label="Добавить: ${name}. Отметок: ${count}"><strong>${n===2?'Лоток · стул':name}</strong><b>${count} ${plural(count,'раз','раза','раз')}</b><small>${sub}</small>${n===3?'<i class="sick">'+symbol(3)+'</i>':painting(n)}<i class="addIcon">${ic('plus')}</i></button>`
+  }).join('')
+  const hasStool=rows.some(x=>trackIndex(x)===2)
+  return `<div class="tiles">${tiles}</div>
+    ${undo?`<div class="undo" role="status">${undo.kind} · ${esc(undo.time)}<button class="link" data-entry="${undo.id}">Уточнить</button><button class="link" data-undo="${undo.id}">Отменить</button></div>`:''}
+    <div class="trackTools">${hasStool?'':`<button data-act="noStool" aria-pressed="${!!peek(k).noStool}">${peek(k).noStool?'✓ ':''}Стула не было</button>`}<button data-log="2" data-kind="Моча">+ Моча</button><button data-log="3">Самочувствие</button></div>
+    <div class="liveAlerts" aria-live="polite">${alerts(sorted())}</div>${calendar()}${waterLine(rows)}
+    <details class="help"><summary>Как учитывать воду и когда обращаться к врачу</summary>
+    <p>Один «+» — одно наблюдение. Нажми «Уточнить» или открой запись в дневнике, чтобы внести мл, граммы или вид стула. Для мочи есть отдельная кнопка «+ Моча».</p>
+    <p>Число подходов к миске не показывает, достаточно ли воды. Измеряй выпитое, учитывай влагу из корма. При подозрении на обезвоживание обратись к ветеринару.</p>
+    <p>При повторной рвоте, крови, вялости или потере аппетита свяжись с ветеринаром без промедления. Если кот тужится и мочи почти нет, сразу в клинику. Не жди срабатывания трекера.</p>
+    <p>Предупреждения видны только в открытом приложении. Интервалы считаются по времени записей, его можно исправить в дневнике.</p>
+    <a href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/hydration" target="_blank" rel="noopener">Cornell · Вода</a> · <a href="https://vcahospitals.com/animal-medical-center-marysville/know-your-pet/constipation-in-cats" target="_blank" rel="noopener">VCA · Запор</a> · <a href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/vomiting" target="_blank" rel="noopener">Cornell · Рвота</a></details>`
+}
 function dashboard(p,k){
   const rows=sorted().filter(x=>x.date===k)
   const w=lastWeight(p)
-  const date=fmt(k,{day:'numeric',month:'long'})
+  const date=fmt(k,{day:'numeric',month:'long',...(k.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})
   const day=k===today()?'Сегодня':diff(today(),k)===1?'Вчера':fmt(k,{weekday:'long'})
   const low=stock().filter(x=>x.left<=x.min).length
   return `<div class="wrap">
@@ -286,14 +422,7 @@ function dashboard(p,k){
   <div class="daybar"><div class="row"><h2>${day}, ${date}</h2><button data-shift="-1" aria-label="Предыдущий день">${ic('left')}</button>
   <button data-shift="1" aria-label="Следующий день" ${k>=today()?'disabled':''}>${ic('right')}</button><button data-act="date" aria-label="Выбрать дату">${ic('cal')}</button></div>
   <button class="btn main" data-act="choose" aria-label="Добавить запись">${ic('plus')}<span>Добавить запись</span></button></div>
-  <div class="tiles">${categories.map((name,n)=>{
-    const a=rows.filter(x=>x.n===n)
-    const total=a.filter(x=>x.kind!=='Долили').reduce((s,x)=>s+x.qty,0)
-    const count=a.filter(x=>x.kind==='Стул').length
-    const value=n<2?amount(total)+' '+unit[n]:n===2?count+' '+plural(count,'раз','раза','раз'):a[0]?.kind||'—'
-    const sub=n===2&&a.length?'Стул · моча '+(a.length-count)+' '+plural(a.length-count,'раз','раза','раз'):a.length?'В '+a[0].time:'Нет записей'
-    return `<button class="tile t${n}" data-log="${n}"><strong>${name}</strong><b>${value}</b><small>${sub}</small>${painting(n)}<i class="addIcon">${ic('plus')}</i></button>`
-  }).join('')}</div>
+  ${tracking(rows,k)}
   ${low?`<button class="link" data-go="stock">Пора купить · ${low} →</button>`:''}
   </div>`
 }
@@ -570,7 +699,8 @@ function restore() {
 
 // ---------- события ----------
 const actions = {
-  chooseFur,
+  noStool:()=>{const d=dayOf(selected);d.noStool=!d.noStool;commit()},
+  chooseFur, waterGoal,
   switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
   history:historyLog,supply:()=>supply(),
   date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
@@ -585,9 +715,25 @@ document.addEventListener('click', e => {
   const ds = t.dataset
   if(ds.shift){selected=+ds.shift?shift(selected,+ds.shift):today();box.close();render();return}
   if(ds.stock)return supply(stock()[+ds.stock])
-  if(ds.log)return logForm(ds.log)
+  if(ds.quick)return quick(+ds.quick)
+  if(ds.undo){
+    const i=events().findIndex(x=>x.id===ds.undo&&x.id===undoId)
+    if(i>=0){events().splice(i,1);if(previousAbsence&&!events().some(x=>x.date===selected&&trackIndex(x)===2))dayOf(selected).noStool=true;undoId=null;commit()}
+    return
+  }
+  if(ds.mode){period=+ds.mode;render();return}
+  if(ds.metric){metric=+ds.metric;render();return}
+  if(ds.move){const k=movePeriod(+ds.move);selected=k>today()?today():k;render();return}
+  if(ds.pick||ds.month){
+    selected=ds.month||ds.pick
+    if(ds.month)period=1
+    render()
+    document.querySelector('.daybar')?.scrollIntoView({block:'start'})
+    return
+  }
+  if(ds.log)return logForm(ds.log,null,ds.kind)
   if(ds.entry){const x=events().find(x=>x.id===ds.entry);return logForm(x.n,x)}
-  if (ds.r) { if(ds.r==='today')selected=today(); route = ds.r; location.hash = ds.r; render(); scrollTo(0, 0) }
+  if (ds.r) { if(ds.r==='today'){selected=today();period=0} route = ds.r; location.hash = ds.r; render(); scrollTo(0, 0) }
   else if (ds.go) { route = ds.go; location.hash = ds.go; render(); scrollTo(0, 0) }
   else if (ds.pet) { box.close(); S.cur = ds.pet; commit() }
   else if (ds.act && actions[ds.act]) actions[ds.act]()
@@ -603,6 +749,21 @@ document.addEventListener('submit', e => {
 addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r && r !== route) { route = r; render() } })
 addEventListener('claude:export', e => e.detail?.setRows?.('#main', S.moments.map(m => ({ Дата: m.d, Питомец: S.pets.find(p => p.id === m.pet)?.name || '', Момент: m.text }))))
 
+let lastDay=today()
+function refreshTracker(){
+  if(!S.pets.length||route!=='today'||box.open||document.hidden)return
+  if(lastDay!==today()&&selected===lastDay)selected=today()
+  const changed=lastDay!==today()
+  lastDay=today()
+  if(changed)render()
+  else {
+    const target=main.querySelector('.liveAlerts')
+    const html=alerts(sorted())
+    if(target&&target.innerHTML!==html)target.innerHTML=html
+  }
+}
+setInterval(refreshTracker,60000)
+document.addEventListener('visibilitychange',refreshTracker)
 boot()
 }
 
