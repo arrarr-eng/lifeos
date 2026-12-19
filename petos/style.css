@@ -487,3 +487,13 @@ nav{position:fixed;inset:auto 0 0;z-index:10}
   .banner .pills .birthday{padding-inline:7px;white-space:nowrap}
   .banner .pills svg{width:15px}
 }
+.card.activity{margin-top:14px;padding:7px 16px 10px;gap:0;border-radius:17px}
+.activity h2{font-size:14px;letter-spacing:0;font-weight:600}
+.activity .link,.activity .log,.activity small{font-size:12px;line-height:1.4}
+.activity .link,.activity .log{min-height:34px}
+.activity .log{padding:5px 0;gap:8px;border-top:1px solid var(--line);border-bottom:0}
+.activity .log .art{display:none}
+.activity .log b{font-weight:500}
+.activity .log>small{order:-1;font-variant-numeric:tabular-nums}
+.activity .log svg{width:13px;height:13px}
+.activity .log span small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -295,7 +295,7 @@ function journal(rows,dates=false){
   return rows.map(x=>`<button class="log" data-entry="${esc(x.id)}">${painting(x.n)}<span><b>${esc(x.kind)}${x.qty?' · '+amount(x.qty)+' '+unit[x.n]:''}${x.texture?' · '+esc(x.texture):''}</b><small>${esc(x.note)}</small></span><small>${dates?fmt(x.date)+' · ':''}${esc(x.time)}</small>${ic('pen')}</button>`).join('')
 }
 function historyLog(){
-  open('Дневник',`<select id="filter"><option>Все записи</option>${listOptions(categories)}</select><div id="rows"></div>`)
+  open('История действий',`<select id="filter"><option>Все записи</option>${listOptions(categories)}</select><div id="rows"></div>`)
   const f=$('#filter')
   f.onchange=()=>$('#rows').innerHTML=journal(sorted().filter(x=>!f.selectedIndex||trackIndex(x)===f.selectedIndex-1),true)||'<p class="muted">Пока нет записей</p>'
   f.onchange()
@@ -477,14 +477,16 @@ function viewToday(){
   const rows=sorted().filter(x=>x.date===k)
   main.innerHTML=dashboard(p,k)+`<div class="wrap grid daily">
   <div class="stack">
-    <section class="card"><div class="row between"><h2>${ic('book')} Дневник</h2><button class="link" data-act="history">Вся история →</button></div>
-    ${journal(rows)||'<button class="placeholder" data-act="choose"><b>Записей пока нет</b><span>Нажми «+» на нужной карточке</span></button>'}</section>
     <div class="card"><h2>Как настроение?</h2><div class="moods">${MOODS.map((m,i)=>`<button aria-pressed="${d.mood===i+1}" data-mood="${i+1}">${face(i)}${m}</button>`).join('')}</div></div>
   </div><div class="stack">
     <div class="card"><div class="row between"><h2>Скоро по здоровью</h2><button class="link" data-go="health">Все</button></div>
       ${due.map(h => `<div class="item"><div><b>${esc(h.title)}</b><br><small>${h.kind !== h.title ? esc(h.kind) : ''}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button></div>`).join('') || '<p class="muted">Ближайшие две недели ничего не запланировано.</p>'}
     </div>
-  </div></div>`
+  </div></div>
+  <section class="wrap card activity">
+    <div class="row between"><h2>История действий</h2><button class="link" data-act="history">Вся история →</button></div>
+    ${journal(rows)||'<small>За этот день записей нет</small>'}
+  </section>`
 }
 
 function viewHealth() {
