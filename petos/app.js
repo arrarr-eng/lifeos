@@ -142,8 +142,8 @@ async function boot() {
   render()
 }
 
-function save() {
-  try { localStorage.setItem(LS, JSON.stringify(S)) } catch { toast('Запись не сохранена. Проверь место в браузере.') }
+function save(strict = false) {
+  try { localStorage.setItem(LS, JSON.stringify(S)) } catch (err) { if (strict) throw err; toast('Запись не сохранена. Проверь место в браузере.') }
   clearTimeout(saveTimer)
   if (remote) saveTimer = setTimeout(() => remote.set({ j: JSON.stringify(S), at: Date.now() }).catch(() => toast('Не удалось сохранить. Проверь соединение.')), 500)
 }
@@ -721,11 +721,68 @@ function ics() {
   const ev = dueList(p).map(h => ['BEGIN:VEVENT', 'UID:' + h.id + '-' + h.due + '@petos', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + h.due.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + shift(h.due, 1).replace(/-/g, ''), 'SUMMARY:' + clean(p.name + ': ' + h.title), h.every ? 'RRULE:FREQ=DAILY;INTERVAL=' + h.every : '', 'BEGIN:VALARM', 'TRIGGER:-PT12H', 'ACTION:DISPLAY', 'DESCRIPTION:' + clean(h.title), 'END:VALARM', 'END:VEVENT'].filter(Boolean).join('\r\n'))
   deliver('PetOS-' + p.name + '.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PetOS//RU', ...ev, 'END:VCALENDAR'].join('\r\n'), 'text/calendar')
 }
+// Проверяем весь файл до замены состояния, включая неактивных питомцев.
+function validBackup(d) {
+  const record = x => x !== null && typeof x === 'object' && !Array.isArray(x)
+  const string = x => typeof x === 'string'
+  const id = x => string(x) && /^[a-zA-Z0-9_-]+$/.test(x) && !(x in Object.prototype)
+  const date = x => string(x) && /^\d{4}-\d{2}-\d{2}$/.test(x) && iso(asDate(x)) === x
+  const list = (xs, check) => Array.isArray(xs) && xs.every(x => record(x) && check(x))
+  const unique = xs => new Set(xs.map(x => x.id)).size === xs.length
+  const event = x => id(x.id) && date(x.date) && string(x.time) && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)
+    && Number.isInteger(x.n) && x.n >= 0 && x.n < categories.length && string(x.kind)
+    && (x.qty == null || Number.isFinite(x.qty))
+  const profile = p => id(p.id) && string(p.name) && p.name.trim() && Object.hasOwn(SPECIES,p.species)
+    && (p.birth == null || p.birth === '' || date(p.birth))
+    && (p.color == null || string(p.color))
+    && (p.coat == null || (record(p.coat) && Object.values(p.coat).every(string)))
+    && Array.isArray(p.care) && p.care.every(string)
+    && list(p.weights, w => date(w.d) && Number.isFinite(w.kg))
+    && (p.events === undefined || (list(p.events,event) && unique(p.events)))
+    && (p.stock === undefined || list(p.stock, x => string(x.title) && string(x.unit)
+      && Number.isFinite(x.left) && Number.isFinite(x.min)))
+  if (!record(d) || d.v !== 1 || !record(d.owner) || !string(d.owner.name) || !string(d.owner.phone)
+      || !list(d.pets,profile) || !unique(d.pets)) return false
+  const ids = new Set(d.pets.map(p => p.id))
+  return ids.has(d.cur) && record(d.days) && Object.entries(d.days).every(([day, pets]) =>
+    date(day) && record(pets) && Object.entries(pets).every(([key, data]) => ids.has(key) && record(data)
+      && Array.isArray(data.care) && Array.isArray(data.walks) && Number.isInteger(data.mood)))
+    && list(d.health, h => id(h.id) && ids.has(h.pet) && string(h.title) && (h.due === null || date(h.due))
+      && Number.isInteger(h.every) && Array.isArray(h.history) && h.history.every(date))
+    && list(d.moments, m => ids.has(m.pet))
+}
+
 function restore() {
-  open('Восстановить из копии', `<p>Текущие данные PetOS заменятся данными из файла.</p><input type="file" accept=".json,application/json" id="rf"><small id="rMsg"></small>`)
-  $('#rf').onchange = async e => {
-    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; S.owner = { ...blank().owner, ...S.owner }; box.close(); commit(); toast('Данные восстановлены') }
-    catch { $('#rMsg').textContent = 'Это не похоже на копию PetOS.' }
+  open('Восстановить из копии', `<p>Текущие данные PetOS заменятся данными из файла.</p><input type="file" accept=".json,application/json" id="rf"><small role="alert" id="rMsg"></small>`)
+  const input = $('#rf'), message = $('#rMsg')
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    input.disabled = true
+    message.textContent = ''
+    try {
+      const next = JSON.parse(await file.text())
+      if (!box.open || $('#rf') !== input) return
+      if (!validBackup(next)) throw new Error('Invalid backup')
+      const previous = S
+      try {
+        S = next
+        render()
+        save(true)
+      } catch {
+        S = previous
+        render()
+        message.textContent = 'Не удалось восстановить копию. Проверь свободное место в браузере. Данные не изменены.'
+        return
+      }
+      box.close()
+      toast('Данные восстановлены')
+    } catch {
+      message.textContent = 'Файл повреждён или несовместим с PetOS. Данные не изменены.'
+    } finally {
+      input.disabled = false
+      input.value = ''
+    }
   }
 }
 
@@ -773,7 +830,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'ownerForm') return
   e.preventDefault(); readOwner(); commit(); toast('Сохранено')
 })
-addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r && r !== route) { route = r; render() } })
+addEventListener('hashchange', () => { const r = location.hash.slice(1) || 'today'; if (r !== route) { route = r; render() } })
 addEventListener('claude:export', e => e.detail?.setRows?.('#main', S.moments.map(m => ({ Дата: m.d, Питомец: S.pets.find(p => p.id === m.pet)?.name || '', Момент: m.text }))))
 
 let lastDay=today()
