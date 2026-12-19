@@ -286,8 +286,8 @@ span.ev{min-height:32px}
 .alert.acts{flex-wrap:wrap}
 .alert.acts p{flex:1 1 200px}
 .alert .mk{--z:34px}
-.alert.bad .btn{background:#fff;color:var(--ink)}
-.formMsg{color:var(--coral);font-weight:500}
+.alert.bad .btn{background:#fff;color:#1d1b16}
+.formMsg{color:light-dark(#c8321f,#ff6a55);font-weight:500}
 .formMsg:empty{display:none}
 .sup p{overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -299,3 +299,11 @@ span.ev{min-height:32px}
 .wk>div{grid-template-columns:4.2em minmax(0,1fr) 44px}
 #tsForm label{min-height:44px}
 @media(max-width:480px){nav{gap:2px;padding:5px}nav button{padding:8px;font-size:13px;gap:5px}nav [data-r=pet]{padding-left:5px}}
+@media(max-width:400px){nav{max-width:calc(100% - 8px);gap:0}nav button{padding:8px 6px;flex:none}nav [data-r=pet]{flex:0 1 auto}}
+@media(max-width:340px){nav [data-r=pet]>.nm{display:none}}
+.sup .btn.small,.alert .btn.small,.item .btn.small,.evRow .btn.small{min-height:44px}
+.sup .mini{width:44px;height:44px}
+.sup h2,.item>div,.ev span,#boxBody p,#boxBody h2{overflow-wrap:anywhere}
+.evRow{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+h1:focus{outline:none}
+[aria-invalid=true]{border-color:light-dark(#c8321f,#ff6a55)}

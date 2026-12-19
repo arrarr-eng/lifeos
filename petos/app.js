@@ -15,7 +15,8 @@ const fmt = (k, opt = { day: 'numeric', month: 'long' }) => asDate(k).toLocaleDa
 const isDay = k => /^\d{4}-\d\d-\d\d$/.test(k || '') && !isNaN(new Date(k + 'T12:00:00'))
 // Положительное число из поля ввода (запятая или точка), иначе 0
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return Number.isFinite(n) && n > 0 && n < 1e7 ? n : 0 }
-const nice = v => String(Math.round(v * 100) / 100).replace('.', ',')
+const nice = (v, d = 2) => String(Math.round(v * 10 ** d) / 10 ** d).replace('.', ',')
+const exact = v => String(+(+v).toPrecision(9)).replace('.', ',')   // для полей формы: без округления до сотых
 // Ссылка на товар: только http(s), иначе пусто
 const safeLink = v => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : '' } catch { return '' } }
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -168,10 +169,12 @@ const SUP = {
   pad: { t: 'Пелёнки', icon: 'layers', c: '#2f80ed', unit: 'шт', pack: 10, use: 1, every: 7, remind: true },
   litter: { t: 'Наполнитель', icon: 'pebbles', c: '#8d6e63', unit: 'уп', pack: 1, every: 30, days: 45, remind: true },
   food: { t: 'Корм', icon: 'bowl', c: '#2e9e4f', unit: 'кг', pack: 1.5, days: 30 },
-  filter: { t: 'Фильтр для поилки', icon: 'filter', c: '#0e9aa7', unit: 'шт', use: 1, every: 30, remind: true },
+  filter: { t: 'Фильтр для поилки', icon: 'filter', c: '#0e9aa7', unit: 'шт', pack: 1, use: 1, every: 30, remind: true },
   other: { t: 'Другое', icon: 'box', c: '#64748b', unit: 'шт' }
 }
 const UNITS = ['шт', 'уп', 'кг', 'г', 'л', 'мл']
+// Стартовый набор хозяйки: расходники для системного лотка, корм и фильтр, со ссылками на её товары
+const STARTER = [['pad', 'https://ozon.ru/t/9iYvNaK'], ['litter', 'https://ozon.ru/t/WApx034'], ['food', ''], ['filter', '']]
 const ORDER_C = '#e8730c', END_C = '#d92d20'
 const COND = { chronic: ['Хроническое', '#d92d20'], past: ['Перенесённое', '#64748b'], allergy: ['Аллергия', '#e8730c'] }
 const face = i => { const m = ['M8 17q4-2 8 0', 'M8 17q4-3 8 0', 'M8 16h8', 'M8 15q4 3 8 0', 'M7 14q5 6 10 0'][i]; return `<svg class="face" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="${m}"/></svg>` }
@@ -204,7 +207,10 @@ async function boot() {
     try { const s = await remote.get(); if (s.exists) loaded = JSON.parse(s.data().j) } catch { remote = null }
   }
   if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(LS) || 'null') } catch { } }
-  if (loaded && Array.isArray(loaded.pets)) { S = { ...blank(), ...loaded }; migrate() }
+  if (loaded && Array.isArray(loaded.pets)) {
+    try { S = { ...blank(), ...loaded }; migrate() }
+    catch { try { localStorage.setItem(LS + '-broken', JSON.stringify(loaded)) } catch { } S = blank(); remote = null }   // сохранённое не читается: откладываем его в сторону и не перезаписываем
+  }
   $('#foot').textContent = remote ? 'Данные сохраняются в твоём аккаунте Claude и видны только тебе.' : 'Данные хранятся в этом браузере. Чтобы они не потерялись, время от времени сохраняй копию в профиле.'
   render()
 }
@@ -212,21 +218,26 @@ async function boot() {
 // Приводит сохранённые данные к текущему виду: типы процедур вместо названий, история — отдельными записями.
 function migrate() {
   S.owner = { ...blank().owner, ...S.owner }
-  if (!Array.isArray(S.records)) S.records = []
-  if (!Array.isArray(S.conditions)) S.conditions = []
-  if (!Array.isArray(S.health)) S.health = []
-  S.supplies = (Array.isArray(S.supplies) ? S.supplies : []).filter(x => x && typeof x === 'object' && x.pet).map(x => ({ ...x, id: String(x.id || uid()), name: String(x.name || 'Расходник').slice(0, 60), unit: UNITS.includes(x.unit) ? x.unit : 'шт', at: isDay(x.at) ? x.at : today(), changed: isDay(x.changed) ? x.changed : today() }))
+  const prim = v => typeof v === 'string' || typeof v === 'number' ? v : '', day = v => typeof v === 'string' && isDay(v) ? v : today(), obj = x => x && typeof x === 'object' && !Array.isArray(x)
+  S.pets = S.pets.filter(p => obj(p) && prim(p.id) !== '').map(p => ({ ...p, id: String(p.id), name: String(prim(p.name) || 'Питомец').slice(0, 40), species: Object.hasOwn(SPECIES, p.species) ? p.species : 'other' }))
+  S.moments = (Array.isArray(S.moments) ? S.moments : []).filter(m => obj(m) && typeof m.d === 'string' && isDay(m.d)).map(m => ({ ...m, id: String(prim(m.id) || uid()), text: String(prim(m.text)) }))
+  S.health = (Array.isArray(S.health) ? S.health : []).filter(obj)
+  S.records = (Array.isArray(S.records) ? S.records : []).filter(obj)
+  S.conditions = (Array.isArray(S.conditions) ? S.conditions : []).filter(obj)
+  S.supplies = (Array.isArray(S.supplies) ? S.supplies : []).filter(x => obj(x) && prim(x.pet) !== '').map(x => ({ id: String(prim(x.id) || uid()), pet: x.pet, kind: Object.hasOwn(SUP, x.kind) ? x.kind : 'other', name: String(prim(x.name) || 'Расходник').slice(0, 60), unit: UNITS.includes(x.unit) ? x.unit : 'шт',
+    pack: num(prim(x.pack)), use: num(prim(x.use)) || '', every: Math.round(num(prim(x.every))) || '', days: Math.round(num(prim(x.days))) || '', left: Math.max(0, parseFloat(prim(x.left)) || 0), at: day(x.at),
+    remind: x.remind === true, changed: day(x.changed), link: safeLink(prim(x.link)), lead: Number.isInteger(x.lead) && x.lead >= 0 && x.lead <= 90 ? x.lead : 7 }))
   for (const h of S.health) {
     if (!Object.hasOwn(HT, h.type)) h.type = /бешен/i.test(h.title || '') ? 'rabies' : OLD_KINDS[h.kind] || 'other'
-    for (const d of h.history || []) S.records.push({ id: uid(), pet: h.pet, type: h.type, date: d, name: h.title })
+    for (const d of Array.isArray(h.history) ? h.history : []) S.records.push({ id: uid(), pet: h.pet, type: h.type, date: d, name: h.title })
     delete h.history; delete h.kind
   }
-  S.health = S.health.filter(h => h.due)
+  S.health = S.health.filter(h => typeof h.due === 'string' && isDay(h.due))
+  for (const h of S.health) { h.id = String(h.id || uid()); h.title = String(h.title ?? '').slice(0, 120) || HT[h.type].t }
   // Копия могла прийти из чужих рук: числа, даты и ключи справочников приводим к ожидаемому виду
   for (const h of S.health) h.every = Number.isFinite(+h.every) && +h.every > 0 ? Math.round(+h.every) : 0
   S.records = S.records.filter(r => r && isDay(r.date))
   for (const r of S.records) if (!Object.hasOwn(HT, r.type)) r.type = 'other'
-  S.conditions = S.conditions.filter(c => c && typeof c === 'object')
   for (const c of S.conditions) if (!Object.hasOwn(COND, c.kind)) c.kind = 'chronic'
   for (const p of S.pets) {
     if (!/^#[0-9a-f]{6}$/i.test(p.fur || '')) delete p.fur
@@ -252,10 +263,18 @@ function save() {
   clearTimeout(saveTimer)
   if (remote) saveTimer = setTimeout(() => remote.set({ j: JSON.stringify(S), at: Date.now() }).catch(() => toast('Не удалось сохранить. Проверь соединение.')), 500)
 }
-const commit = () => { save(); render() }
+// После перерисовки возвращаем фокус на ту же кнопку (по её data-атрибутам), чтобы клавиатура и экранный диктор не теряли место
+function commit() {
+  const a = document.activeElement, keys = a && main.contains(a) ? Object.keys(a.dataset) : [], sel = keys.length ? keys.map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(a.dataset[k])}"]`).join('') : ''
+  const idx = sel ? [...main.querySelectorAll(sel)].indexOf(a) : -1
+  save(); render()
+  if (!sel || box.open) return
+  const again = main.querySelectorAll(sel)[idx] || main.querySelector(sel) || main.querySelector('h1')
+  if (again) { if (again.tagName === 'H1') again.tabIndex = -1; again.focus({ preventScroll: true }) }
+}
 let toastT
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3000) }
-function open(title, html) { boxBody.innerHTML = `<h2>${title}</h2>` + html; if (!box.open) box.showModal(); boxBody.querySelector('input,textarea,select')?.focus() }
+function open(title, html) { delete box.dataset.day; boxBody.innerHTML = `<h2>${title}</h2>` + html; if (!box.open) box.showModal(); boxBody.querySelector('input,textarea,select')?.focus() }
 
 const pet = () => S.pets.find(p => p.id === S.cur) || S.pets[0]
 const dayOf = (k, p = pet()) => ((S.days[k] ??= {})[p.id] ??= { care: [], mood: 0, walks: [], note: '' })
@@ -277,7 +296,7 @@ function render() {
   if (!['today', 'health', 'care', 'together', 'pet'].includes(route)) route = 'today'
   $('#nav').hidden = false
   document.querySelectorAll('#nav button').forEach(b => b.dataset.r === route ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
-  $('#nav [data-r="pet"]').innerHTML = ava(pet(), 26) + '<span>' + esc(pet().name) + '</span>'
+  $('#nav [data-r="pet"]').innerHTML = ava(pet(), 26) + '<span class="nm">' + esc(pet().name) + '</span>'; $('#nav [data-r="pet"]').setAttribute('aria-label', 'Паспорт питомца: ' + pet().name)
   $('#pets').innerHTML = S.pets.map(p => `<button class="chip" aria-pressed="${p.id === S.cur}" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('') + '<button class="chip add" data-act="newPet">+ Питомец</button>'
   ;({ today: viewToday, health: viewHealth, care: viewCare, together: viewTogether, pet: viewPet })[route]()
   window.claude?.hot?.snapshot?.(() => ({ route }))
@@ -376,10 +395,12 @@ function trackControls(p, d) {
   const tr = trackOf(d, p)
   return `<div class="trk">${activeTrack(p).map(k => `<div class="trkRow"><span class="trkName">${tmark(k, tr[k])}<b>${TRACK[k].t}</b></span><div class="opts" role="group" aria-label="${TRACK[k].t}">${TRACK[k].opts.map(([v, label, c]) => `<button class="opt" style="--c:${c}" aria-pressed="${tr[k] === v}" data-track="${k}" data-v="${v}" data-d="${d}">${label}</button>`).join('')}</div></div>`).join('')}</div>`
 }
-function trackBox(d) {
-  open('Отметки · ' + fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }), trackControls(pet(), d) + '<button class="btn main" id="tDone" style="margin-top:14px;width:100%">Готово</button>')
+function trackBox(d, fresh = []) {
+  open('Отметки · ' + fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }), `<div role="alert">${fresh.map(x => `<div class="alert bad"><p>${esc(x)}</p></div>`).join('')}</div>` + trackControls(pet(), d) + '<button class="btn main" id="tDone" style="margin-top:14px;width:100%">Готово</button>')
+  box.dataset.day = d
   $('#tDone').onclick = () => box.close()
 }
+box.addEventListener('close', () => { const d = box.dataset.day; delete box.dataset.day; if (d) (document.querySelector(`[data-trackday="${d}"]`) || document.querySelector(`[data-cal="track"][data-calday="${d}"]`))?.focus({ preventScroll: true }) })
 function trackEvents(p, from, to) {
   const map = {}, on = activeTrack(p)
   for (const d in S.days) {
@@ -404,12 +425,14 @@ function runLen(p, k, bad) {
   while (bad.includes(trackOf(d, p)[k])) { n++; d = shift(d, -1) }
   return n
 }
-// Подряд идущие «плохие» отметки за последние дни. День без отметки пропускается, а не обрывает счёт.
+// «Плохие» отметки за последние дни до первой «хорошей». День без отметки пропускается, а не обрывает счёт.
+// n — сколько таких отметок, row — идут ли они день за днём, fresh — последняя из них сегодня или вчера.
 function badRun(p, k, bad, span = 5) {
-  let n = 0, last = ''
-  for (let i = 0, d = today(); i < span; i++, d = shift(d, -1)) { const v = trackOf(d, p)[k]; if (!v) continue; if (!bad.includes(v)) break; n++; last ||= d }
-  return { n, fresh: !!last && diff(today(), last) <= 1 }
+  let n = 0, last = '', first = ''
+  for (let i = 0, d = today(); i < span; i++, d = shift(d, -1)) { const v = trackOf(d, p)[k]; if (!v) continue; if (!bad.includes(v)) break; n++; last ||= d; first = d }
+  return { n, span, row: n > 0 && diff(last, first) === n - 1, fresh: !!last && diff(today(), last) <= 1 }
 }
+const runText = r => r.row ? daysText(r.n) + ' подряд' : `в ${r.n} из последних ${r.span} дней`
 // Сколько дней нет стула: от последнего дня, когда он был, до сегодня (если сегодня отмечено) или до вчера.
 // n — дней без стула, no — сколько из них отмечены «не было», остальные без отметки.
 function stoolGap(p) {
@@ -423,12 +446,14 @@ function trackAlerts(p) {
   const out = [], on = activeTrack(p), vet = p.vet ? ' Клиника: ' + p.vet + '.' : '', t = today()
   const add = (level, k, v, text) => out.push({ level, k, v, text })
   if (on.includes('stool')) {
-    const g = stoolGap(p), gaps = g.no < g.n ? ' (считая дни без отметки)' : ' подряд', soft = badRun(p, 'stool', ['soft']).n
-    if (g.no && g.n >= 3) add('bad', 'stool', 'no', `Стула нет ${daysText(g.n)}${gaps}. Это запор: свяжись с ветеринаром.` + vet)
-    else if (g.no && g.n === 2) add('bad', 'stool', 'no', `Стула нет 2 дня${gaps}. Похоже, начинается запор — срочно обрати внимание.`)
+    const g = stoolGap(p), gaps = g.no < g.n ? ' (считая дни без отметки)' : ' подряд', soft = badRun(p, 'stool', ['soft'])
+    // Тревога — только если «не было» отмечено хотя бы дважды: один такой день и пропуски в отметках ещё не запор
+    if (g.no >= 2 && g.n >= 3) add('bad', 'stool', 'no', `Стула нет ${daysText(g.n)}${gaps}. Это запор: свяжись с ветеринаром.` + vet)
+    else if (g.no >= 2) add('bad', 'stool', 'no', `Стула нет 2 дня${gaps}. Похоже, начинается запор — срочно обрати внимание.`)
+    else if (g.no && g.n >= 2) add('note', 'stool', 'no', 'В последний отмеченный день стула не было, а соседние дни без отметки. Отметь их: если стула не было и тогда, это уже запор.')
     else if (g.no) add('note', 'stool', 'no', 'В последний отмеченный день стула не было. Один день допустим, проследи дальше.')
     else if (g.n >= 2) add('note', 'stool', '', `Стул не отмечен ${daysText(g.n)}. Отметь, был ли он: без отметок трекер не заметит запор.`)
-    if (soft >= 2) add('warn', 'stool', 'soft', `Жидкий стул ${daysText(soft)} подряд. Стоит показать врачу.` + vet)
+    if (soft.n >= 2) add('warn', 'stool', 'soft', `Жидкий стул ${runText(soft)}. Стоит показать врачу.` + vet)
   }
   // Рвота: считаем дни с рвотой за последние четыре дня, даже если между ними был спокойный день
   const vomitDays = on.includes('vomit') ? [0, 1, 2, 3].map(i => shift(t, -i)).filter(d => trackOf(d, p).vomit === 'yes') : [], run = runLen(p, 'vomit', ['yes'])
@@ -437,11 +462,13 @@ function trackAlerts(p) {
   else if (vomitDays.length >= 2) add('bad', 'vomit', 'yes', (run >= 2 ? `Рвота ${daysText(run)} подряд.` : `Рвота была в ${vomitDays.length} из последних 4 дней.`) + ' Нужно сразу ехать к врачу.' + vet)
   else if (vomitDays.length && diff(t, vomitDays[0]) <= 1) add('note', 'vomit', 'yes', 'Была рвота. Один раз — не страшно, но если повторится на следующий день, нужно ехать к врачу.')
   const water = on.includes('water') ? badRun(p, 'water', ['low']) : { n: 0 }
-  if (water.n >= 2) add('bad', 'water', 'low', `Пьёт мало ${daysText(water.n)} подряд — есть риск обезвоживания. Свяжись с ветеринаром.` + vet)
-  else if (water.n && water.fresh) add(vomitDays.length ? 'bad' : 'note', 'water', 'low', vomitDays.length ? 'Рвота и мало воды одновременно — высокий риск обезвоживания. Свяжись с ветеринаром.' + vet : 'Пьёт мало. Предложи свежую воду и проследи завтра.')
+  // «Рвота и мало воды одновременно» — только если рвота была сегодня или вчера и после неё не отмечено «не было»
+  const both = water.n && water.fresh && !calm && vomitDays.some(d => diff(t, d) <= 1)
+  if (water.n >= 2) add(water.row || both ? 'bad' : 'warn', 'water', 'low', `Пьёт мало ${runText(water)} — есть риск обезвоживания. Свяжись с ветеринаром.` + vet)
+  else if (water.n && water.fresh) add(both ? 'bad' : 'note', 'water', 'low', both ? 'Рвота и мало воды одновременно — высокий риск обезвоживания. Свяжись с ветеринаром.' + vet : 'Пьёт мало. Предложи свежую воду и проследи завтра.')
   if (on.includes('food')) {
-    const low = badRun(p, 'food', ['low', 'off']).n
-    if (low >= 2) add('warn', 'food', 'low', `Плохо ест или ест не по диете ${daysText(low)} подряд. Обрати внимание и при необходимости свяжись с врачом.`)
+    const low = badRun(p, 'food', ['low', 'off'])
+    if (low.n >= 2) add('warn', 'food', 'low', `Плохо ест или ест не по диете ${runText(low)}. Обрати внимание и при необходимости свяжись с врачом.`)
     else if (trackOf(t, p).food === 'off') add('note', 'food', 'off', 'Сегодня ел не по диете. Проследи за стулом и самочувствием.')
   }
   return out.sort((a, b) => ['bad', 'warn', 'note'].indexOf(a.level) - ['bad', 'warn', 'note'].indexOf(b.level))
@@ -465,12 +492,14 @@ const supLead = x => Number.isInteger(x.lead) && x.lead >= 0 && x.lead <= 90 ? x
 const supOrder = x => { const e = supEnd(x); return e ? shift(e, -supLead(x)) : '' }
 const supAmount = (x, v = supLeft(x)) => (x.unit === 'шт' ? String(Math.ceil(v - 1e-9)) : nice(v)) + ' ' + x.unit
 const daysText = n => n + ' ' + plural(n, 'день', 'дня', 'дней')
-// Ближайшая замена по графику не раньше дня from: график идёт от последней замены с шагом every
-function supNext(x, from = today()) {
+// День следующей замены: последняя замена плюс шаг. Не сдвигается сам: пока не нажато «Поменяла», замена считается несделанной.
+function supDue(x) {
   const e = Math.round(num(x.every))
-  if (!x.remind || !e || !isDay(x.changed)) return ''
-  return shift(x.changed, Math.max(1, Math.ceil(diff(from, x.changed) / e)) * e)
+  return x.remind && e && isDay(x.changed) ? shift(x.changed, e) : ''
 }
+const supDueTag = due => { const n = diff(due, today()); return n < 0 ? `<span class="due late">просрочено на ${daysText(-n)}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : `<span class="due${n <= 3 ? ' soon' : ''}">через ${daysText(n)}</span>` }
+// Строка «изменились данные для бота»: показывается, если бот подключён, а процедуры или запасы с тех пор поменялись
+const botStale = () => S.owner.synced && S.owner.synced !== syncMark() ? '<div class="item"><div><small>Процедуры или запасы изменились. Бот в Telegram узнает о них, когда ты обновишь данные.</small></div><button class="btn small" data-act="telegram">Обновить</button></div>' : ''
 function supState(x) {
   const end = supEnd(x)
   if (!end) return { k: 'none' }
@@ -484,13 +513,14 @@ const supBtns = x => { const link = safeLink(x.link); return (link ? `<a class="
 function careEvents(p, from, to) {
   const map = {}, put = (d, e) => { if (d && d >= from && d <= to) (map[d] ||= []).push(e) }, rank = { order: 0, end: 1, change: 2 }
   for (const x of sups(p)) {
-    const T = supT(x), name = esc(x.name), row = (m, text) => `<button class="ev" data-sedit="${esc(x.id)}">${m}<span>${text}</span></button>`, end = supEnd(x)
+    const T = supT(x), name = esc(x.name), link = safeLink(x.link), end = supEnd(x), due = supDue(x), e = Math.round(num(x.every)), t = today()
+    const row = (m, text, extra = '') => `<span class="evRow"><button class="ev" data-sedit="${esc(x.id)}">${m}<span>${text}</span></button>${extra}</span>`
     if (end) {
-      put(supOrder(x), { k: 'order', badge: mk('cart', ORDER_C, false, 'Заказать: ' + x.name), row: row(mk('cart', ORDER_C), `Заказать: ${name} <small>· доставка до ${daysText(supLead(x))}</small>`) })
+      put(supOrder(x), { k: 'order', badge: mk('cart', ORDER_C, false, 'Пора заказать: ' + x.name), row: row(mk('cart', ORDER_C), `Пора заказать: ${name} <small>· доставка до ${daysText(supLead(x))}</small>`, link ? `<a class="btn small main" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Заказать: ${name}">Заказать</a>` : '') })
       put(end, { k: 'end', badge: mk(T.icon, END_C, false, 'Закончится: ' + x.name), row: row(mk(T.icon, END_C), `Закончится: ${name}`) })
     }
-    const e = Math.round(num(x.every))
-    for (let d = supNext(x, from), n = 0; d && d <= to && n < 400; n++, d = shift(d, e)) put(d, { k: 'change', badge: mk(T.icon, T.c, true, 'Замена: ' + x.name), row: row(mk(T.icon, T.c, true), `Замена: ${name} <small>· по графику</small>`) })
+    // Замены: ближайшая (в том числе просроченная) и дальше по графику; пропущенные дни между ней и сегодня не рисуем
+    for (let d = due, n = 0; d && d <= to && n < 800; n++, d = shift(d, e)) if (d === due || d >= t) put(d, { k: 'change', badge: mk(T.icon, T.c, true, 'Замена: ' + x.name), row: row(mk(T.icon, T.c, true), `Замена: ${name} <small>· ${d < t ? 'не отмечена' : 'по графику'}</small>`) })
   }
   for (const d in map) map[d].sort((a, b) => rank[a.k] - rank[b.k])
   return map
@@ -503,17 +533,17 @@ function careCal(p) {
     year: list => list.filter(e => e.k !== 'change').slice(0, 8).map(e => e.badge).join('') })
 }
 function supCard(x) {
-  const T = supT(x), st = supState(x), id = esc(x.id), left = supLeft(x), next = supNext(x), unit = esc(x.unit), n = st.order ? diff(st.order, today()) : 0
+  const T = supT(x), st = supState(x), id = esc(x.id), left = supLeft(x), due = supDue(x), unit = esc(x.unit), n = st.order ? diff(st.order, today()) : 0
   const pct = Math.min(100, 100 * left / (num(x.pack) || 1)), days = Math.round(supDays(x))
-  const how = num(x.days) ? 'указано вручную' : `по расчёту: ${nice(num(x.use))} ${unit} каждые ${daysText(Math.round(num(x.every)))}`
+  const how = num(x.days) ? 'указано вручную' : `по расчёту: ${nice(num(x.use), 4)} ${unit} каждые ${daysText(Math.round(num(x.every)))}`
   const tag = st.k === 'out' ? '<span class="due late">закончилось</span>' : st.k === 'order' ? '<span class="due late">пора заказать</span>' : `<span class="due${n <= 14 ? ' soon' : ''}">через ${daysText(n)}</span>`
   return `<section class="card sup"><div class="row between"><h2 class="sec">${mk(T.icon, T.c)}${esc(x.name)}</h2><button class="mini" aria-label="Изменить: ${esc(x.name)}" data-sedit="${id}">${ic('pen')}</button></div>
     <div class="track ${st.k}" role="img" aria-label="Осталось ${Math.round(pct)}% упаковки"><span style="width:${pct}%"></span></div>
     <p><b>Осталось ≈ ${supAmount(x, left)}</b>${st.k === 'none' ? '' : st.n > 0 ? ` · хватит до ${dateLong(st.end)}, ещё ${daysText(st.n)}` : ' · по расчёту запас закончился'}</p>
-    <small>В упаковке ${nice(num(x.pack))} ${unit}${days ? ` · упаковки хватает на ${daysText(days)} (${how})` : ''}</small>
+    <small>В упаковке ${nice(num(x.pack), 4)} ${unit}${days ? ` · упаковки хватает на ${daysText(days)} (${how})` : ''}</small>
     ${st.k === 'none' ? '' : `<div class="item"><div><b>Заказать до ${dateLong(st.order)}</b><br><small>доставка до ${daysText(supLead(x))}</small></div>${tag}${supBtns(x)}</div>`}
-    ${safeLink(x.link) ? '' : `<button class="link" data-sedit="${id}" style="justify-self:start">Добавить ссылку на товар</button>`}
-    ${next ? `<div class="item"><div><b>Следующая замена: ${fmt(next)}</b><br><small>каждые ${daysText(Math.round(num(x.every)))}, последняя — ${fmt(x.changed)}</small></div><button class="btn small" data-schange="${id}">Поменяла сегодня</button></div>` : ''}
+    ${safeLink(x.link) ? '' : `<button class="link" data-sedit="${id}" data-focus="sLink" style="justify-self:start">Добавить ссылку на товар</button>`}
+    ${due ? `<div class="item"><div><b>${due < today() ? 'Пора менять' : 'Следующая замена'}: ${fmt(due)}</b><br><small>каждые ${daysText(Math.round(num(x.every)))}, последняя — ${fmt(x.changed)}</small></div>${supDueTag(due)}<button class="btn small" data-schange="${id}">Поменяла сегодня</button></div>` : ''}
   </section>`
 }
 function viewCare() {
@@ -521,17 +551,18 @@ function viewCare() {
   main.innerHTML = `<div class="wrap headline"><small>${esc(p.name)}</small><div class="row between"><h1>Уход</h1><button class="btn main" data-act="addSup">Добавить расходник</button></div><p class="muted">Расходники: сколько осталось, на сколько хватит и когда заказывать, чтобы доставка успела.</p></div>
   <div class="wrap stack">
   ${alerts.map(a => `<div class="alert acts ${a.st.k === 'out' ? 'bad' : 'warn'}">${mk(supT(a.x).icon, a.st.k === 'out' ? '#1d1b16' : ORDER_C)}<p><b>${esc(a.x.name)}.</b> ${supAlertText(a)}</p>${supBtns(a.x)}</div>`).join('')}
-  ${list.length ? careCal(p) + `<div class="grid">${list.map(supCard).join('')}</div><small class="muted">Запас считается по времени: от остатка на день последней правки и срока, на который хватает упаковки. Если расход изменился, поправь остаток или срок в карточке.</small>` : `<div class="card"><h2>Что нужно докупать?</h2><p class="muted">Добавь пелёнки, наполнитель, корм, фильтры — PetOS посчитает, на сколько хватит упаковки, и покажет в календаре, когда заказывать.</p><div class="types">${supTypes()}</div></div>`}
+  ${botStale() ? `<div class="card">${botStale()}</div>` : ''}
+  ${list.length ? careCal(p) + `<div class="grid">${list.map(supCard).join('')}</div><small class="muted">Запас считается по времени: от остатка на день последней правки и срока, на который хватает упаковки. Если расход изменился, поправь остаток или срок в карточке.</small>` : `<div class="card"><h2>Что нужно докупать?</h2><p class="muted">Добавь пелёнки, наполнитель, корм, фильтры — PetOS посчитает, на сколько хватит упаковки, и покажет в календаре, когда заказывать.</p><div class="types">${supTypes()}</div>${p.species === 'cat' ? '<button class="btn main" data-act="supStarter" style="justify-self:start">Добавить сразу четыре: пелёнки, наполнитель, корм, фильтр</button><small class="muted">Создадутся карточки с типичными значениями и целой упаковкой в запасе. Остаток, сроки и ссылки потом поправь под себя.</small>' : ''}</div>`}
   </div>`
 }
 const supTypes = () => Object.entries(SUP).map(([k, T]) => `<button data-snew="${k}">${mk(T.icon, T.c)}<span>${T.t}</span></button>`).join('')
 function supPick() { open('Что добавить?', `<div class="types">${supTypes()}</div>`) }
 // Карточка «Расходники» на вкладке «Сегодня»: что пора заказать и что сегодня менять
 function supToday(p) {
-  const list = sups(p), t = today(), alerts = supAlerts(p), change = list.filter(x => supNext(x) === t), soon = list.map(x => ({ x, st: supState(x) })).filter(a => a.st.k === 'ok').sort((a, b) => a.st.order.localeCompare(b.st.order))[0]
+  const list = sups(p), t = today(), alerts = supAlerts(p), change = list.filter(x => supDue(x) && supDue(x) <= t), soon = list.map(x => ({ x, st: supState(x) })).filter(a => a.st.k === 'ok').sort((a, b) => a.st.order.localeCompare(b.st.order))[0]
   const rows = alerts.map(a => `<div class="item">${mk(supT(a.x).icon, a.st.k === 'out' ? END_C : ORDER_C)}<div><b>${esc(a.x.name)}</b><br><small>${supAlertText(a)}</small></div>${supBtns(a.x)}</div>`).join('') +
-    change.map(x => `<div class="item">${mk(supT(x).icon, supT(x).c, true)}<div><b>Сегодня замена: ${esc(x.name)}</b></div><button class="btn small" data-schange="${esc(x.id)}">Поменяла</button></div>`).join('')
-  return `<div class="card"><div class="row between"><h2>Расходники</h2><button class="link" data-go="care">Все</button></div>${!list.length ? '<button class="empty" data-go="care">Пелёнки, наполнитель, корм, фильтры: добавь их, и PetOS подскажет, когда заказывать</button>' : rows || `<p class="muted">Запасов хватает.${soon ? ` Ближайший заказ: ${esc(soon.x.name)} — до ${fmt(soon.st.order)}.` : ''}</p>`}</div>`
+    change.map(x => `<div class="item">${mk(supT(x).icon, supT(x).c, true)}<div><b>${supDue(x) < t ? 'Пора менять' : 'Сегодня замена'}: ${esc(x.name)}</b>${supDue(x) < t ? `<br><small>по графику — ${fmt(supDue(x))}</small>` : ''}</div><button class="btn small" data-schange="${esc(x.id)}">Поменяла</button></div>`).join('')
+  return `<div class="card"><div class="row between"><h2>Расходники</h2><button class="link" data-go="care">Все</button></div>${!list.length ? '<button class="empty" data-go="care">Пелёнки, наполнитель, корм, фильтры: добавь их, и PetOS подскажет, когда заказывать</button>' : (rows || `<p class="muted">Запасов хватает.${soon ? ` Ближайший заказ: ${esc(soon.x.name)} — до ${fmt(soon.st.order)}.` : ''}</p>`) + botStale()}</div>`
 }
 function supBuy(x) {
   open('Пополнить запас', `<form id="bForm"><p><b>${esc(x.name)}.</b> Сейчас осталось ≈ ${esc(supAmount(x))}, в упаковке ${nice(num(x.pack))} ${esc(x.unit)}.</p>
@@ -540,15 +571,15 @@ function supBuy(x) {
     e.preventDefault()
     const n = num($('#bN').value)
     if (!n || n > 100) { $('#bMsg').textContent = 'Впиши число упаковок, например 1.'; return }
-    x.left = Math.round((supLeft(x) + n * num(x.pack)) * 100) / 100; x.at = today()
+    x.left = supLeft(x) + n * num(x.pack); x.at = today()
     box.close(); commit(); toast(supEnd(x) ? 'Запас пополнен: хватит до ' + fmt(supEnd(x), { day: 'numeric', month: 'long', year: 'numeric' }) : 'Запас пополнен')
   }
 }
 // Расходник: сколько в упаковке, как расходуется, на сколько хватает, остаток, ссылка на товар
-function supForm(x, kind) {
+function supForm(x, kind, focusId) {
   const p = pet(), isNew = !x
   if (isNew) { const known = Object.hasOwn(SUP, kind), T = known ? SUP[kind] : SUP.other; x = { id: uid(), pet: p.id, kind: known ? kind : 'other', name: known && kind !== 'other' ? T.t : '', unit: T.unit, pack: T.pack || '', use: T.use || '', every: T.every || '', days: T.days || '', remind: !!T.remind, changed: today(), lead: 7, link: '' } }
-  const T = supT(x), shown = isNew ? '' : (x.unit === 'шт' ? String(Math.ceil(supLeft(x) - 1e-9)) : nice(supLeft(x))), v = k => x[k] ? esc(nice(num(x[k]))) : ''
+  const T = supT(x), shown = isNew ? '' : (x.unit === 'шт' ? String(Math.ceil(supLeft(x) - 1e-9)) : nice(supLeft(x))), v = k => x[k] ? esc(exact(num(x[k]))) : ''
   open(`<span class="sec">${mk(T.icon, T.c)}${isNew ? esc(T.t) : esc(x.name)}</span>`, `<form id="sForm" novalidate>
   <label>Название<input id="sName" required maxlength="60" placeholder="Например, пелёнки 60×40" value="${esc(x.name)}"></label>
   <div class="two"><label>В упаковке<input id="sPack" inputmode="decimal" maxlength="9" placeholder="10" value="${v('pack')}"></label>
@@ -561,32 +592,45 @@ function supForm(x, kind) {
   <label id="sChangedBox">Последняя замена<input id="sChanged" type="date" max="${today()}" value="${esc(x.changed)}"></label>
   <label>Ссылка на товар<input id="sLink" inputmode="url" maxlength="500" placeholder="https://ozon.ru/…" value="${esc(x.link)}"><small>По кнопке «Заказать» откроется эта страница.</small></label>
   <label>Доставка, дней<input id="sLead" inputmode="numeric" maxlength="2" value="${supLead(x)}"><small>За столько дней до конца запаса появится напоминание заказать.</small></label>
-  <small id="sMsg" class="formMsg" aria-live="polite"></small>
+  <small id="sMsg" class="formMsg" role="alert"></small>
   <button class="btn main">Сохранить</button>${isNew ? '' : '<button type="button" class="btn ghost" id="sDel">Удалить</button>'}</form>`)
-  const f = id => $('#' + id).value.trim(), auto = () => num(f('sPack')) && num(f('sUse')) && num(f('sEvery')) ? num(f('sPack')) / num(f('sUse')) * num(f('sEvery')) : 0
+  const f = id => $('#' + id).value.trim(), every = () => Math.round(num(f('sEvery'))), auto = () => num(f('sPack')) && num(f('sUse')) && every() ? num(f('sPack')) / num(f('sUse')) * every() : 0
   const hint = () => {
     const a = auto(), u = f('sUnit')
-    $('#sHint').textContent = num(f('sDays')) ? 'Указано вручную.' + (a ? ` По расчёту было бы ${daysText(Math.round(a))}.` : '') : a ? `По расчёту хватит на ${daysText(Math.round(a))}: ${nice(num(f('sPack')))} ${u} ÷ ${nice(num(f('sUse')))} ${u} × ${daysText(Math.round(num(f('sEvery'))))}. Впиши своё число, если знаешь точнее.` : 'Заполни расход выше, и срок посчитается сам. Или впиши, на сколько дней обычно хватает упаковки.'
+    $('#sHint').textContent = num(f('sDays')) ? 'Указано вручную.' + (a ? ` По расчёту было бы ${daysText(Math.round(a))}.` : '') : a ? `По расчёту хватит на ${daysText(Math.round(a))}: ${nice(num(f('sPack')), 4)} ${u} ÷ ${nice(num(f('sUse')), 4)} ${u} × ${daysText(every())}. Впиши своё число, если знаешь точнее.` : 'Заполни расход выше, и срок посчитается сам. Или впиши, на сколько дней обычно хватает упаковки.'
     $('#sChangedBox').hidden = !$('#sRemind').checked
   }
   hint()
-  $('#sForm').oninput = hint
+  if (['sLink', 'sLeft', 'sDays'].includes(focusId)) $('#' + focusId).focus()
+  $('#sForm').oninput = e => { hint(); if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); $('#sMsg').textContent = '' } }
   $('#sDel')?.addEventListener('click', () => { S.supplies = S.supplies.filter(y => y !== x); box.close(); commit(); toast('Удалено') })
   $('#sForm').onsubmit = e => {
     e.preventDefault()
-    const fail = (id, text) => { $('#sMsg').textContent = text; $('#' + id).focus() }
-    const name = f('sName'), pack = num(f('sPack')), days = num(f('sDays')), every = Math.round(num(f('sEvery'))), link = safeLink(f('sLink')), lead = f('sLead') === '' ? 7 : parseInt(f('sLead'), 10), rawLeft = f('sLeft').replace(',', '.')
+    // Сообщение об ошибке ставим сразу под полем, чтобы его было видно без прокрутки
+    const fail = (id, text) => { const el = $('#' + id), m = $('#sMsg'); m.textContent = text; el.closest('label').after(m); el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'sMsg'); el.focus(); m.scrollIntoView({ block: 'nearest' }) }
+    const whole = id => /^\d+$/.test(f(id)) && +f(id) >= 1
+    const name = f('sName'), pack = num(f('sPack')), days = num(f('sDays')), link = safeLink(f('sLink')), lead = f('sLead') === '' ? 7 : /^\d+$/.test(f('sLead')) ? +f('sLead') : -1, rawLeft = f('sLeft').replace(/\s/g, '').replace(',', '.')
     if (!name) return fail('sName', 'Впиши название.')
     if (!pack) return fail('sPack', 'Укажи, сколько в упаковке: число больше нуля.')
+    if (f('sEvery') && !whole('sEvery')) return fail('sEvery', 'Впиши целое число дней, не меньше 1. Если расходуется несколько раз в день, впиши 1, а рядом — расход за день.')
+    if (f('sUse') && !num(f('sUse'))) return fail('sUse', 'Расход — число больше нуля, например 1 или 0,05.')
+    if (f('sDays') && !whole('sDays')) return fail('sDays', 'Впиши целое число дней, не меньше 1.')
     if (!days && !auto()) return fail('sDays', 'Укажи расход (каждые сколько дней и сколько уходит за раз) или на сколько дней хватает упаковки.')
-    if (rawLeft !== '' && !(parseFloat(rawLeft) >= 0 && parseFloat(rawLeft) < 1e7)) return fail('sLeft', 'Остаток — число, например 8 или 0,5.')
+    if (rawLeft !== '' && !(/^\d+(\.\d+)?$/.test(rawLeft) && +rawLeft < 1e7)) return fail('sLeft', 'Остаток — число, например 8 или 0,5.')
     if (f('sLink') && !link) return fail('sLink', 'Ссылка не похожа на адрес сайта.')
     if (!(lead >= 0 && lead <= 90)) return fail('sLead', 'Доставка — от 0 до 90 дней.')
-    if ($('#sRemind').checked && !every) return fail('sEvery', 'Чтобы показывать дни замены, укажи, каждые сколько дней меняешь.')
-    Object.assign(x, { name, pack, unit: UNITS.includes(f('sUnit')) ? f('sUnit') : 'шт', use: num(f('sUse')) || '', every: every || '', days: days ? Math.round(days) : '', remind: $('#sRemind').checked, changed: isDay(f('sChanged')) && f('sChanged') <= today() ? f('sChanged') : today(), link, lead })
-    if (isNew) { x.left = rawLeft === '' ? pack : parseFloat(rawLeft); x.at = today(); S.supplies.push(x) }
-    else if (f('sLeft') !== shown) { x.left = rawLeft === '' ? pack : parseFloat(rawLeft); x.at = today() }
+    if ($('#sRemind').checked && !every()) return fail('sEvery', 'Чтобы показывать дни замены, укажи, каждые сколько дней меняешь.')
+    // Остаток на сегодня считаем по прежним настройкам: новый расход действует с сегодняшнего дня, а не задним числом
+    const cur = isNew ? 0 : supLeft(x), rate0 = isNew ? 0 : supRate(x), pack0 = num(x.pack), manual0 = num(x.days)
+    let newDays = days ? Math.round(days) : ''
+    // Упаковка стала другого размера, а срок задан вручную и не тронут: срок меняется пропорционально
+    if (!isNew && manual0 && newDays === Math.round(manual0) && pack0 && pack !== pack0) newDays = Math.max(1, Math.round(manual0 * pack / pack0))
+    Object.assign(x, { name, pack, unit: UNITS.includes(f('sUnit')) ? f('sUnit') : 'шт', use: num(f('sUse')) || '', every: every() || '', days: newDays, remind: $('#sRemind').checked, changed: isDay(f('sChanged')) && f('sChanged') <= today() ? f('sChanged') : today(), link, lead })
+    if (isNew) { x.left = rawLeft === '' ? pack : +rawLeft; x.at = today(); S.supplies.push(x) }
+    else if (f('sLeft') !== shown) { x.left = rawLeft === '' ? pack : +rawLeft; x.at = today() }
+    else if (Math.abs(supRate(x) - rate0) > 1e-12) { x.left = cur; x.at = today() }
     box.close(); commit()
+    if (newDays !== '' && days && newDays !== Math.round(days)) toast('Срок пересчитан под новую упаковку: ' + daysText(newDays))
   }
 }
 
@@ -634,7 +678,7 @@ function viewHealth() {
     <div class="card"><div class="row between"><h2>Запланировано</h2><button class="round" aria-label="Запланировать процедуру" data-act="addHealth">+</button></div>
       ${list.map(h => `<div class="item">${mark(h.type, true)}<div><b>${esc(h.title)}</b><br><small>${[esc(HT[h.type].t), h.every ? 'каждые ' + h.every + ' ' + plural(h.every, 'день', 'дня', 'дней') : ''].filter(Boolean).join(' · ')}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button><button class="mini" aria-label="Изменить" data-hedit="${esc(h.id)}">${ic('pen')}</button></div>`).join('') || '<button class="empty" data-act="addHealth">Запланируй прививку, обработку или визит к врачу</button>'}
       ${list.length ? '<button class="btn ghost" data-act="ics">Добавить напоминания в календарь</button>' : ''}
-      ${S.owner.synced && S.owner.synced !== syncMark() ? '<div class="item"><div><small>Процедуры или запасы изменились. Бот в Telegram узнает о них, когда ты обновишь данные.</small></div><button class="btn small" data-act="telegram">Обновить</button></div>' : !S.owner.synced && list.length ? '<button class="link" data-act="telegram" style="justify-self:start">Получать напоминания в Telegram</button>' : ''}
+      ${botStale() || (!S.owner.synced && list.length ? '<button class="link" data-act="telegram" style="justify-self:start">Получать напоминания в Telegram</button>' : '')}
     </div>
   </div>
   <div class="grid">
@@ -821,10 +865,10 @@ function editPet(isNew) {
 
 
 function addWalk(min = '') {
-  const now = new Date()
+  const now = new Date(), day = today()
   open('Прогулка', `<form id="walkForm"><div class="two"><label>Минут<input id="wMin" type="number" min="1" max="600" required value="${min}"></label><label>Километров<input id="wKm" type="number" min="0" max="100" step="0.1"></label></div>
   <label>Время начала<input id="wT" type="time" value="${pad(now.getHours())}:${pad(now.getMinutes())}"></label><button class="btn main">Записать</button></form>`)
-  $('#walkForm').onsubmit = e => { e.preventDefault(); const m = Math.round(+$('#wMin').value); if (!(m > 0)) return; const d = dayOf(today()); d.walks.push({ min: m, t: $('#wT').value, km: $('#wKm').value ? +$('#wKm').value : 0 }); d.walks.sort((a, b) => a.t.localeCompare(b.t)); box.close(); commit(); toast('Прогулка записана') }
+  $('#walkForm').onsubmit = e => { e.preventDefault(); const m = Math.round(+$('#wMin').value); if (!(m > 0)) return; const d = dayOf(day); d.walks.push({ min: m, t: $('#wT').value, km: $('#wKm').value ? +$('#wKm').value : 0 }); d.walks.sort((a, b) => a.t.localeCompare(b.t)); box.close(); commit(); toast('Прогулка записана') }
 }
 
 // Запланированная процедура (напоминание)
@@ -910,9 +954,9 @@ function addWeight() {
 }
 
 function note() {
-  const d = peek(today())
+  const day = today(), d = peek(day)
   open('Заметка дня', `<form id="nForm"><textarea id="nText" maxlength="1000" placeholder="Плохо ел утром, вечером всё хорошо">${esc(d.note)}</textarea><button class="btn main">Сохранить</button></form>`)
-  $('#nForm').onsubmit = e => { e.preventDefault(); dayOf(today()).note = $('#nText').value.trim(); box.close(); commit() }
+  $('#nForm').onsubmit = e => { e.preventDefault(); dayOf(day).note = $('#nText').value.trim(); box.close(); commit() }
 }
 
 // Фото: уменьшаем в браузере, затем загружаем в аккаунт (assets) или, без аккаунта, храним небольшим data:-URL.
@@ -1034,8 +1078,14 @@ function ics() {
 function restore() {
   open('Восстановить из копии', `<p>Текущие данные PetOS заменятся данными из файла.</p><input type="file" accept=".json,application/json" id="rf"><small id="rMsg"></small>`)
   $('#rf').onchange = async e => {
-    try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.pets)) throw 0; S = { ...blank(), ...d }; migrate(); box.close(); commit(); toast('Данные восстановлены') }
-    catch { $('#rMsg').textContent = 'Это не похоже на копию PetOS.' }
+    const prev = S
+    try {
+      const d = JSON.parse(await e.target.files[0].text()); if (!d || !Array.isArray(d.pets)) throw 0
+      S = { ...blank(), ...d }; migrate(); if (!S.pets.length) throw 0
+      for (const r of ['today', 'health', 'care', 'together', 'pet']) { route = r; render() }   // пробная отрисовка всех вкладок: если копия ломает страницу, откатываемся
+      box.close(); commit(); toast('Данные восстановлены')
+    }
+    catch { S = prev; route = 'pet'; render(); $('#rMsg').textContent = 'Это не похоже на копию PetOS. Текущие данные не тронуты.'; return }
   }
 }
 
@@ -1044,7 +1094,8 @@ setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const
 
 // ---------- события ----------
 const actions = {
-  newPet: () => editPet('add'), editPet: () => editPet(false), addSup: () => supPick(), addWalk: () => addWalk(), note, addHealth: () => healthForm(), addRecord: () => addRecord(), idForm, trackSetup, dietForm, addCond: () => condForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram, frame,
+  newPet: () => editPet('add'), editPet: () => editPet(false), addSup: () => supPick(),
+  supStarter: () => { const p = pet(); if (sups(p).length) return; for (const [k, link] of STARTER) { const T = SUP[k]; S.supplies.push({ id: uid(), pet: p.id, kind: k, name: T.t, unit: T.unit, pack: T.pack, use: T.use || '', every: T.every || '', days: T.days || '', left: T.pack, at: today(), remind: !!T.remind, changed: today(), link, lead: 7 }) } commit(); toast('Добавлено. Поправь остатки и сроки под себя') }, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addRecord: () => addRecord(), idForm, trackSetup, dietForm, addCond: () => condForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram, frame,
   startWalk: () => { S.walking = { pet: pet().id, start: Date.now() }; commit() },
   cancelWalk: () => { S.walking = null; commit() },
   stopWalk: () => { const w = S.walking, m = Math.max(1, Math.round((Date.now() - w.start) / 6e4)), t = new Date(w.start), p = S.pets.find(x => x.id === w.pet) || pet(); S.walking = null; const d = dayOf(iso(t), p); d.walks.push({ min: m, t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }); commit(); toast('Прогулка ' + m + ' мин записана') },
@@ -1076,17 +1127,19 @@ document.addEventListener('click', e => {
     const sel = `[data-track="${ds.track}"][data-v="${ds.v}"][data-d="${ds.d}"]`, idx = [...document.querySelectorAll(sel)].indexOf(t), tr = dayOf(ds.d).track ||= {}
     const urgent = () => trackAlerts(pet()).filter(a => a.level !== 'note').map(a => a.text), before = urgent(), top = t.getBoundingClientRect().top
     if (tr[ds.track] === ds.v) delete tr[ds.track]; else tr[ds.track] = ds.v
-    save(); render(); if (inBox) trackBox(ds.d)
+    save(); render()
+    const fresh = urgent().filter(x => !before.includes(x))
+    if (inBox) trackBox(ds.d, fresh)
     const again = document.querySelectorAll(sel)[idx]
     if (again) { again.focus({ preventScroll: true }); if (!inBox) scrollBy(0, again.getBoundingClientRect().top - top) }   // кнопка остаётся под пальцем, даже если сверху появилось предупреждение
-    const fresh = urgent().filter(x => !before.includes(x)), say = $('#say')
-    if (say) { say.textContent = ''; if (fresh.length) setTimeout(() => { say.textContent = fresh.join(' ') }, 50) }
+    const say = $('#say')
+    if (say && !inBox) { say.textContent = ''; if (fresh.length) setTimeout(() => { say.textContent = fresh.join(' ') }, 50) }
   }
   else if (ds.trackday) trackBox(ds.trackday)
-  else if (ds.sedit) { const x = S.supplies.find(x => x.id === ds.sedit); if (x) supForm(x) }
+  else if (ds.sedit) { const x = S.supplies.find(x => x.id === ds.sedit); if (x) supForm(x, null, ds.focus) }
   else if (ds.snew) supForm(null, ds.snew)
   else if (ds.sbuy) { const x = S.supplies.find(x => x.id === ds.sbuy); if (x) supBuy(x) }
-  else if (ds.schange) { const x = S.supplies.find(x => x.id === ds.schange); if (x) { x.changed = today(); commit(); toast('Отмечено. Следующая замена — ' + fmt(supNext(x))) } }
+  else if (ds.schange) { const x = S.supplies.find(x => x.id === ds.schange); if (x) { x.changed = today(); commit(); toast('Отмечено. Следующая замена — ' + fmt(supDue(x))) } }
   else if (ds.cedit) { const c = S.conditions.find(x => x.id === ds.cedit); if (c) condForm(c) }
   else if (ds.delw) { const p = pet(); p.weights = p.weights.filter(x => x.d !== ds.delw); commit() }
   else if (ds.delm) { S.moments = S.moments.filter(m => m.id !== ds.delm); commit() }
@@ -1097,7 +1150,7 @@ document.addEventListener('submit', e => {
   e.preventDefault(); readOwner(); commit(); toast('Сохранено')
 })
 // Наступил новый день, а страница открыта: перерисовываем, чтобы «сегодня» было сегодняшним
-const freshen = () => { if (document.visibilityState !== 'hidden' && today() !== shownDay && !box.open && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render() }
+const freshen = () => { if (document.visibilityState !== 'hidden' && today() !== shownDay && !box.open && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && ![...main.querySelectorAll('input,textarea')].some(el => el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue)) render() }
 document.addEventListener('visibilitychange', freshen); addEventListener('focus', freshen); addEventListener('pageshow', freshen); setInterval(freshen, 60000)
 addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r && r !== route) { route = r; render() } })
 addEventListener('claude:export', e => e.detail?.setRows?.('#main', S.moments.map(m => ({ Дата: m.d, Питомец: S.pets.find(p => p.id === m.pet)?.name || '', Момент: m.text }))))

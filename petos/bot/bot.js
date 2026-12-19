@@ -117,7 +117,7 @@ async function onCallback(q) {
   if (item.every) { item.due = addDays(today, item.every); text = `Отмечено: ${itemLine(c, item)}. Следующий раз — ${human(item.due)}.` }
   else { c.items = c.items.filter(i => i !== item); text = `Отмечено: ${itemLine(c, item)}.` }
   await call('answerCallbackQuery', { callback_query_id: q.id, text: 'Готово' }).catch(() => { })
-  return send(id, text + '\nНе забудь нажать «Готово» и в PetOS (раздел «Здоровье»), чтобы даты совпадали.')
+  return send(id, text + '\nНе забудь отметить это и в PetOS (раздел «Здоровье» или «Уход»), чтобы даты совпадали.')
 }
 
 // ---------- ежедневные напоминания ----------
