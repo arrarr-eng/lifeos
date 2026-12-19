@@ -356,70 +356,6 @@ function alerts(rows,now=new Date()){
   if(!notes.length)return ''
   return `<div class="notice ${warning||repeat?'urgent':''}" role="alert"><b>Проверь сейчас · ${fmt(k)}</b>${notes.map(x=>'<p>'+x+'</p>').join('')}<small>Если кот тужится, а мочи мало или нет, немедленно в ветклинику.</small></div>`
 }
-function portion(kg,c={}){
-  if(!(kg>0))return {}
-  const water=kg*52
-  const factor={fixed:1.2,intact:1.4}[c.mode]
-  const kcal=c.mode==='vet'?Number(c.energy):factor*70*Math.pow(kg,.75)
-  const share=Number(c.share)/100
-  if(!(kcal>0&&share>=0&&share<=1))return {water}
-  const dry=share===0?0:c.dry>0?kcal*share*100/c.dry:null
-  const wet=share===1?0:c.wet>0?kcal*(1-share)*100/c.wet:null
-  const moisture=(g,m)=>g===0?0:g!=null&&m!=null&&m!==''?g*m/100:null
-  const a=moisture(dry,c.dm),b=moisture(wet,c.wm)
-  return {water,kcal,dry,wet,foodWater:a!=null&&b!=null?a+b:null}
-}
-function numbers(v){
-  const show=(x,u)=>x==null?'—':amount(Math.round(x*10)/10)+' '+u
-  return `<span class="numbers"><span>Сухой<b>${show(v.dry,'г')}</b></span><span>Влажный<b>${show(v.wet,'г')}</b></span><span>Вся вода<b>${show(v.water,'мл')}</b></span></span>`
-}
-function dailyPlan(p){
-  if(p.species!=='cat')return ''
-  const v=portion(lastWeight(p)?.kg,p.diet)
-  return `<button data-act="diet" class="plan" aria-label="Настроить суточный рацион"><span class="planTitle">${v.kcal?'На сутки · ≈ '+Math.round(v.kcal)+' ккал':'Рассчитать на сутки'} ${ic('pen')}</span>${numbers(v)}${v.water?'<small>Вода включает влагу корма</small>':''}</button>`
-}
-function diet(){
-  const p=pet(),kg=lastWeight(p)?.kg,c=p.diet||{}
-  const field=(name,title,val,max,min=0)=>`<label>${title}<input type="number" step="any" min="${min}" max="${max}" name="${name}" inputmode="decimal" value="${esc(val??'')}"></label>`
-  open('Вес и рацион',`<form id="diet">
-    <label>Вес сегодня, кг<input type="number" name="kg" required step="0.01" min="0.01" max="150" inputmode="decimal" value="${kg??''}"></label>
-    <div id="est"></div>
-    <label>Расчёт калорий<select name="mode">
-    <option value="">Только вес и вода</option>
-    <option value="fixed">Взрослый кот после кастрации</option>
-    <option value="intact">Взрослый кот без кастрации</option>
-    <option value="vet">По назначению ветеринара</option></select></label>
-    <small>Формулы подходят здоровым взрослым кошкам с нормальным весом. При болезни, росте, беременности или коррекции веса согласуй питание и воду с врачом.</small>
-    <div id="energy">${field('energy','Ккал в сутки для основного корма',c.energy,10000,1)}</div>
-    <div id="foods" class="stack">
-    <label>Доля калорий сухого корма, %<input type="number" name="share" min="0" max="100" step="1" inputmode="numeric" value="${esc(c.share??50)}"></label>
-    <small>0% — только влажный, 100% — только сухой. Для смеси укажи пропорцию по калориям.</small>
-    <div id="dryFields" class="pair">${field('dry','Сухой, ккал/100 г',c.dry,1000,1)}${field('dm','Влажность, %',c.dm,100)}</div>
-    <div id="wetFields" class="pair">${field('wet','Влажный, ккал/100 г',c.wet,1000,1)}${field('wm','Влажность, %',c.wm,100)}</div>
-    <small>Возьми калорийность с упаковки. Если указаны ккал/кг, раздели на 10. Влажность можно пропустить.</small></div>
-    <button class="btn main">Сохранить</button></form>`)
-  const f=$('#diet'),el=f.elements
-  el.mode.value=c.mode||''
-  const read=()=>Object.fromEntries(new FormData(f))
-  function update(){
-    const m=el.mode.value,s=Number(el.share.value)
-    for(const [id,visible,key] of [['energy',m==='vet','energy'],['foods',!!m,'share'],['dryFields',!!m&&s>0,'dry'],['wetFields',!!m&&s<100,'wet']]){
-      $('#'+id).style.display=visible?'grid':'none'
-      el[key].required=visible
-      el[key].disabled=!visible
-    }
-    const v=portion(+el.kg.value,read())
-    $('#est').innerHTML=numbers(v)+`<small>${v.kcal?'≈ '+Math.round(v.kcal)+' ккал в сутки. ':''}Вода из всех источников.${v.foodWater!=null?' В порции ≈ '+Math.round(v.foodWater)+' мл влаги.':''} Не ограничивай питьё.</small>`
-  }
-  f.oninput=update;f.onchange=update;update()
-  f.onsubmit=e=>{
-    e.preventDefault()
-    const {kg:value,...data}=read()
-    if(+value!==kg)recordWeight(p,+value,today())
-    p.diet={...c,...data}
-    box.close();commit()
-  }
-}
 function recordWeight(p,kg,d){
   p.weights=(p.weights||[]).filter(x=>x.d!==d).concat({d,kg}).sort((a,b)=>a.d.localeCompare(b.d))
 }
@@ -433,7 +369,7 @@ function guide(){
   <p>Обрати внимание на сухие или липкие дёсны, вялость, слабость и снижение аппетита. Если аккуратно приподнять кожу над лопатками, она обычно быстро расправляется. Медленное расправление — тревожный признак. У пожилых кошек этот тест менее надёжен.</p>
   <p>Если подозреваешь обезвоживание или рвота повторяется, сразу свяжись с ветеринаром. Если кот тужится и мочи почти нет, срочно в клинику. Не жди предупреждения в приложении.</p>
   <h3>Сколько дать сухого и влажного корма?</h3>
-  <p>Нажми «Рассчитать на сутки» в карточке кота. Для здорового взрослого кота начальная оценка в ккал — 70 × вес в кг в степени 0,75 × коэффициент. После кастрации коэффициент 1,2, без неё — 1,4. Потребность зависит от активности и упитанности. При заболевании используй назначение врача.</p>
+  <p>Для здорового взрослого кота начальная оценка в ккал — 70 × вес в кг в степени 0,75 × коэффициент. После кастрации коэффициент 1,2, без неё — 1,4. Потребность зависит от активности и упитанности. При заболевании используй назначение врача.</p>
   <p>Граммы каждого корма = его доля суточных калорий в ккал × 100 / ккал на 100 г. Например, при 200 ккал и делении поровну корм с 400 ккал/100 г даст 25 г сухого, а с 100 ккал/100 г — 100 г влажного. Это две части одного рациона. Лакомства тоже входят в суточные калории.</p>
   <p>Напоминания видны только в открытом приложении.</p>
   <a target="_blank" rel="noopener" href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/hydration">Cornell · Вода</a> · <a target="_blank" rel="noopener" href="https://www.merckvetmanual.com/multimedia/table/daily-maintenance-energy-requirements-for-dogs-and-cats">Merck · Энергия</a></details>`
@@ -478,10 +414,10 @@ function dashboard(p,k){
   <section class="banner">
     <div><h1>${esc(p.name)} ${p.sex?'<em>'+(p.sex==='m'?'♂':'♀')+'</em>':''}</h1>
     <p>${esc(p.breed||SPECIES[p.species])}${p.breed==='Бенгальская'?' кошка':''}${p.birth?' · '+ageText(p.birth):''}</p>
-    <div class="pills"><button data-act="${p.species==='cat'?'diet':'addWeight'}" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
+    <div class="pills"><button data-act="addWeight" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
     <div class="scene">${p.photo?`<img src="${esc(img(p.photo))}" alt="">`:p.breed==='Бенгальская'?'<div class="bengal"></div>':drawPet(p,true)}</div>
     <svg class="marks" viewBox="0 0 600 200" fill="none" stroke="#9980dd" stroke-width="3" stroke-linecap="round"><path d="M56 96Q14 61 38 59Q49 59 53 73Q62 44 74 59Q82 68 56 96Z M530 55q16 0 17-22 0 21 17 22-16 0-17 20-1-20-17-20Z M412 25l4 15m-10-6 15-3 M90 145v20m-10-10h20 M190 21l-7-13m-4 21-14-6"/></svg>
-  ${dailyPlan(p)}</section>
+  </section>
   <div class="daybar"><div class="row"><h2>${day}, ${date}</h2><button data-shift="-1" aria-label="Предыдущий день">${ic('left')}</button>
   <button data-shift="1" aria-label="Следующий день" ${k>=today()?'disabled':''}>${ic('right')}</button><button data-act="date" aria-label="Выбрать дату">${ic('cal')}</button></div>
   <button class="btn main" data-act="choose" aria-label="Добавить запись">${ic('plus')}<span>Добавить запись</span></button></div>
@@ -762,7 +698,7 @@ function restore() {
 
 // ---------- события ----------
 const actions = {
-  chooseFur, diet,
+  chooseFur,
   switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
   history:historyLog,supply:()=>supply(),
   date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
