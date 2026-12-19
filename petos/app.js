@@ -172,13 +172,56 @@ const dueList = p => S.health.filter(h => h.pet === p.id && h.due).sort((a, b) =
 function dueTag(k) { const n = diff(k, today()); return n < 0 ? `<span class="due late">просрочено на ${-n} ${plural(-n, 'день', 'дня', 'дней')}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : n <= 14 ? `<span class="due soon">через ${n} ${plural(n, 'день', 'дня', 'дней')}</span>` : `<span class="due">${fmt(k)}</span>` }
 
 // ---------- отрисовка ----------
+const fabrics = ['Бенгал','Оленёнок','Белый тигр','Карамель','Шоколад','Зебра','Ирбис','Ваниль','Зефир']
+function matchFur(p){
+  if(p.species!=='cat') return [0,4,7,2,0,4][furs.indexOf(p.fur)] ?? 7
+  const c=p.coat||{}, color=(c.col||p.color||'').toLowerCase()
+  const pattern=(c.pat||'').toLowerCase()
+  if(color==='белый')return 7
+  if(c.white && c.white!==CAT_NO_WHITE) return /чёрн/.test(color)?5:3
+  const pale=/снеж|серебр|голуб|лилак|лилов|дымч|бел|крем/.test(color)
+  const striped=/полос|тигр|макрел|мрамор/.test(pattern)
+  if(/пятн|розет/.test(pattern)||p.breed==='Бенгальская')return pale?6:0
+  if(striped)return pale?2:5
+  if(/череп|трёхцвет/.test(color))return 3
+  if(/чёрн|шокол|уголь|собол/.test(color))return 4
+  if(/золот|рыж|корич|красн/.test(color))return 0
+  return pale?7:1
+}
+const furChoice=p=>Number.isInteger(p.fabric)&&fabrics[p.fabric]?p.fabric:-1
+const texture=i=>'url("fur'+i+'.webp")'
+function applyFur(p,choice=furChoice(p)){
+  const i=choice===-1?matchFur(p):choice
+  document.documentElement.style.setProperty('--coat',texture(i))
+}
+function chooseFur(){
+  const p=pet(), auto=matchFur(p)
+  let current=furChoice(p)
+  open('Мех для фона',`<div class="fabricPicker">
+    <div class="preview"><span>${esc(p.name)}</span></div>
+    <button class="autoFur" data-fabric="-1">По окрасу питомца <small>${fabrics[auto]}</small></button>
+    <div class="samples">${fabrics.map((name,i)=>`<button data-fabric="${i}"><img alt="" src="fur${i}.webp">${name}</button>`).join('')}</div>
+    <button class="btn main" id="setFur">Сохранить</button></div>`)
+  const choices=box.querySelectorAll('[data-fabric]')
+  function preview(i){
+    current=i
+    applyFur(p,i)
+    choices.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.fabric===i)))
+  }
+  choices.forEach(b=>b.onclick=()=>preview(+b.dataset.fabric))
+  preview(current)
+  box.addEventListener('close',()=>applyFur(pet()),{once:true})
+  $('#setFur').onclick=()=>{p.fabric=current;box.close();commit()}
+}
+
 function render() {
   if (!S.pets.length) return welcome()
   if (!S.pets.some(p => p.id === S.cur)) S.cur = S.pets[0].id
   if (!['today', 'stock', 'health', 'together', 'pet'].includes(route)) route = 'today'
   $('#nav').hidden = false
   document.querySelectorAll('#nav button').forEach(b => b.dataset.r === route ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
-  $('#pets').innerHTML = `<button class="switch" data-act="switchPet">${ava(pet())}${esc(pet().name)}${ic('down')}</button>`
+  applyFur(pet())
+  $('#pets').innerHTML = `<button class="fabricBtn" data-act="chooseFur" aria-label="Выбрать фон"><i></i>Фон</button><button class="switch" data-act="switchPet">${ava(pet())}${esc(pet().name)}${ic('down')}</button>`
   ;({ today: viewToday, stock: supplies, health: viewHealth, together: viewTogether, pet: viewPet })[route]()
   window.claude?.hot?.snapshot?.(() => ({ route }))
 }
@@ -359,7 +402,7 @@ function viewTogether() {
 function viewPet() {
   const p = pet()
   main.innerHTML = hero(p, esc(p.name), [SPECIES[p.species], p.breed, p.color, p.sex === 'f' ? 'девочка' : p.sex === 'm' ? 'мальчик' : ''].filter(Boolean).map(esc).join(' · ')) + `<div class="wrap grid">
-  <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
+  <div class="card"><div class="row between"><h2>Профиль питомца</h2><button class="fabricBtn" data-act="chooseFur"><i></i>Фон</button></div>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
     <div class="row"><button class="btn" data-act="editPet">Изменить</button><button class="btn ghost" data-act="photo">${p.photo ? 'Сменить фото' : 'Добавить фото'}</button></div></div>
   <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
     <small>Питомцев в PetOS: ${S.pets.length}. Переключайся между ними вверху экрана.</small></div>
@@ -606,6 +649,7 @@ setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const
 
 // ---------- события ----------
 const actions = {
+  chooseFur,
   switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
   history:historyLog,supply:()=>supply(),
   date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
