@@ -68,7 +68,7 @@ function listText(c, limit = 10) {
   return list.length ? list.map(i => `• ${human(i.due)} — ${itemLine(c, i)} (${whenText(dayNum(i.due) - dayNum(today))})`).join('\n') : 'Запланированных процедур нет.'
 }
 const contactKeyboard = { reply_markup: { keyboard: [[{ text: 'Подтвердить номер', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } }
-const HELP = 'Команды:\n/list — ближайшие процедуры\n/time 09:00 — во сколько присылать напоминания\n/stop — удалить мои данные и отключить напоминания\n\nЧтобы обновить данные, скопируй их в PetOS (Профиль → Уведомления в Telegram) и пришли сюда сообщением.'
+const HELP = 'Команды:\n/list — ближайшие процедуры\n/time 09:00 — во сколько присылать напоминания\n/stop — удалить мои данные и отключить напоминания\n\nЧтобы обновить данные, скопируй их в PetOS (вкладка с кличкой питомца → «Уведомления в Telegram») и пришли сюда сообщением.'
 
 // ---------- входящие ----------
 async function onMessage(msg) {
@@ -76,7 +76,7 @@ async function onMessage(msg) {
   const id = msg.chat.id, c = db.chats[id], text = msg.text || ''
 
   if (msg.contact) {
-    if (!c) return send(id, 'Сначала пришли данные из PetOS: Профиль → Уведомления в Telegram → «Скопировать данные для бота».')
+    if (!c) return send(id, 'Сначала пришли данные из PetOS: вкладка с кличкой питомца → «Уведомления в Telegram» → «Скопировать данные для бота».')
     if (msg.contact.user_id !== msg.from?.id) return send(id, 'Нужен твой собственный номер: нажми кнопку «Подтвердить номер».', contactKeyboard)
     if (!c.phone || last10(msg.contact.phone_number) !== last10(c.phone)) return send(id, 'Номер в Telegram не совпадает с номером в PetOS. Напоминания всё равно будут приходить в этот чат, но номер останется неподтверждённым. Исправь номер в профиле PetOS и пришли данные ещё раз.', { reply_markup: { remove_keyboard: true } })
     c.verifiedPhone = last10(c.phone)
@@ -94,9 +94,9 @@ async function onMessage(msg) {
   if (/PETOS1\./.test(text)) return send(id, 'Не получилось прочитать данные. Скопируй их в PetOS ещё раз целиком и пришли одним сообщением.')
 
   const cmd = (/^\/([a-z]+)/.exec(text) || [])[1]
-  if (cmd === 'start') return send(id, 'Привет! Я присылаю напоминания о прививках, обработках и визитах к ветеринару из PetOS.\n\n1. Открой PetOS: Профиль → Уведомления в Telegram.\n2. Нажми «Скопировать данные для бота».\n3. Вставь скопированное сюда сообщением.')
+  if (cmd === 'start') return send(id, 'Привет! Я присылаю напоминания о прививках, обработках и визитах к ветеринару из PetOS.\n\n1. Открой PetOS: вкладка с кличкой питомца → «Уведомления в Telegram».\n2. Нажми «Скопировать данные для бота».\n3. Вставь скопированное сюда сообщением.')
   if (cmd === 'help') return send(id, HELP)
-  if (!c) return send(id, 'Я пока не знаю твоих питомцев. Пришли данные из PetOS: Профиль → Уведомления в Telegram → «Скопировать данные для бота».')
+  if (!c) return send(id, 'Я пока не знаю твоих питомцев. Пришли данные из PetOS: вкладка с кличкой питомца → «Уведомления в Telegram» → «Скопировать данные для бота».')
   if (cmd === 'list') return send(id, listText(c))
   if (cmd === 'stop') { delete db.chats[id]; return send(id, 'Данные удалены, напоминаний больше не будет. Чтобы включить их снова, пришли данные из PetOS.', { reply_markup: { remove_keyboard: true } }) }
   if (cmd === 'time') {

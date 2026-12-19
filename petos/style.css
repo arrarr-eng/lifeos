@@ -34,8 +34,7 @@ button{cursor:pointer;border:0;background:none}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 4px;border-radius:30px;background:#fff8;font-weight:500;color:var(--ballInk)}
 .chip[aria-pressed=true]{background:var(--ballInk);color:#fff}
 .chip.add{padding:4px 16px;background:transparent;box-shadow:inset 0 0 0 2px #1d1b1655}
-.ava{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
-.ava svg{width:30px;height:30px}
+.ava{border-radius:50%;flex:none}
 
 /* hero band */
 .hero{background:var(--ball);color:var(--ballInk);margin-bottom:28px}
@@ -177,3 +176,35 @@ label small{font-weight:400}
 .steps form{margin-top:8px}
 .steps textarea{margin-top:8px;font-size:13px}
 a.btn{text-decoration:none;color:inherit}
+
+/* аватарка в рамке */
+.fr{--w:max(2px,calc(var(--s)*.055));width:var(--s);height:var(--s);border-radius:50%;display:inline-grid;flex:none;border:var(--w) solid var(--fc);background:#fff;overflow:hidden;vertical-align:middle}
+.fr>*{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#fff}
+.fr-double{border-style:double;border-width:calc(var(--w)*1.8)}
+.fr-dashed{border-style:dashed}
+.fr-dotted{border-style:dotted;border-width:calc(var(--w)*1.2)}
+.fr-glow{box-shadow:0 0 0 var(--w) color-mix(in srgb,var(--fc) 35%,transparent)}
+.fr-rainbow{border-color:transparent;background:conic-gradient(#f2503c,#f5a524,#e3f24c,#22a06b,#3b82f6,#a855f7,#f2503c) border-box}
+.fr-none{border-width:0}
+.frPrev{display:grid;place-items:center;padding:8px}
+.frOpt{padding:4px;border-radius:50%;min-width:58px;min-height:58px;display:grid;place-items:center}
+.dot{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px #0004}
+.frOpt[aria-pressed=true],.dot[aria-pressed=true]{outline:3px solid var(--coral);outline-offset:2px}
+/* паспорт */
+.pass{padding-block:26px}
+.passIn{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.passIn .heroText{padding:0;flex:1 1 260px}
+.avaBtn{display:grid;justify-items:center;gap:8px;padding:0;color:var(--ballInk)}
+.avaEdit{font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.btn.ghost.dark{box-shadow:inset 0 0 0 2px #1d1b1655;color:var(--ballInk)}
+.passport dl{margin:0;display:grid}
+.passport dl>div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.passport dl>div:first-child{border-top:0}
+.passport dt{color:var(--soft);font-size:14px}
+.passport dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-space:pre-line}
+.coatRow{display:flex;align-items:center;gap:10px}
+.coatRow svg{width:28px;height:28px;border-radius:8px;flex:none;box-shadow:0 0 0 1px #0003}
+nav button{display:inline-flex;align-items:center;gap:8px}
+nav button span{max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav [data-r=pet]{padding-left:8px}
+@media(max-width:760px){.passIn{justify-content:center;text-align:center}.passIn .row{justify-content:center}nav [data-r=pet]{padding-left:6px}nav button span{max-width:7ch}}

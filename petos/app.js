@@ -109,7 +109,13 @@ const icons = { check: 'M5 12l5 5L20 6', trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const face = i => { const m = ['M8 17q4-2 8 0', 'M8 17q4-3 8 0', 'M8 16h8', 'M8 15q4 3 8 0', 'M7 14q5 6 10 0'][i]; return `<svg class="face" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="${m}"/></svg>` }
 const img = ref => !ref ? '' : String(ref).startsWith('data:image/') ? ref : '/_blob/' + encodeURIComponent(ref)
-const ava = p => p?.photo ? `<img class="ava" src="${esc(img(p.photo))}" alt="">` : `<span class="ava">${drawPet(p)}</span>`
+// Аватарка в кружке с рамкой. Стиль и цвет рамки проверяются: данные могли прийти из чужой копии.
+const FRAMES = { solid: 'Сплошная', double: 'Двойная', dashed: 'Штрихи', dotted: 'Точки', glow: 'С ореолом', rainbow: 'Радуга', none: 'Без рамки' }
+const FRAME_COLORS = [['#f2503c', 'Коралловый'], ['#1d1b16', 'Чёрный'], ['#e3f24c', 'Жёлто-зелёный'], ['#3b82f6', 'Синий'], ['#22a06b', 'Зелёный'], ['#a855f7', 'Фиолетовый'], ['#ff8fb1', 'Розовый'], ['#f5a524', 'Оранжевый'], ['#ffffff', 'Белый']]
+function ava(p, size = 36, frame = p?.frame) {
+  const style = FRAMES[frame?.style] ? frame.style : 'solid', color = /^#[0-9a-f]{6}$/i.test(frame?.color || '') ? frame.color : '#f2503c'
+  return `<span class="fr fr-${style}" style="--s:${size}px;--fc:${color}">${p?.photo ? `<img src="${esc(img(p.photo))}" alt="">` : drawPet(p)}</span>`
+}
 
 // ---------- состояние и хранение ----------
 // Имя Telegram-бота по умолчанию (без @). Пока пусто — владелец вводит его сам в окне подключения.
@@ -165,6 +171,7 @@ function render() {
   if (!['today', 'health', 'together', 'pet'].includes(route)) route = 'today'
   $('#nav').hidden = false
   document.querySelectorAll('#nav button').forEach(b => b.dataset.r === route ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
+  $('#nav [data-r="pet"]').innerHTML = ava(pet(), 26) + '<span>' + esc(pet().name) + '</span>'
   $('#pets').innerHTML = S.pets.map(p => `<button class="chip" aria-pressed="${p.id === S.cur}" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('') + '<button class="chip add" data-act="newPet">+ Питомец</button>'
   ;({ today: viewToday, health: viewHealth, together: viewTogether, pet: viewPet })[route]()
   window.claude?.hot?.snapshot?.(() => ({ route }))
@@ -253,25 +260,49 @@ function viewTogether() {
   <div class="wrap moments">${moments.map(m => `<article class="moment">${m.photo ? `<img src="${esc(img(m.photo))}" alt="" loading="lazy">` : ''}<div><small>${fmt(m.d, { day: 'numeric', month: 'long', year: 'numeric' })}</small><p>${esc(m.text)}</p><button class="mini" aria-label="Удалить момент" data-delm="${esc(m.id)}">${ic('trash')}</button></div></article>`).join('') || '<button class="empty" data-act="addMoment">Первая прогулка в снегу, новый трюк, смешная поза во сне — сохрани здесь</button>'}</div>`
 }
 
+// Паспорт питомца: вкладка с его кличкой
 function viewPet() {
-  const p = pet()
-  main.innerHTML = hero(p, esc(p.name), [SPECIES[p.species], p.breed, p.color, p.sex === 'f' ? 'девочка' : p.sex === 'm' ? 'мальчик' : ''].filter(Boolean).map(esc).join(' · ')) + `<div class="wrap grid">
-  <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
-    <div class="row"><button class="btn" data-act="editPet">Изменить</button><button class="btn ghost" data-act="photo">${p.photo ? 'Сменить фото' : 'Добавить фото'}</button></div></div>
+  const p = pet(), w = lastWeight(p), next = dueList(p)[0], none = '<span class="muted">не указано</span>'
+  const date = k => fmt(k, { day: 'numeric', month: 'long', year: 'numeric' })
+  const rows = [['Кличка', esc(p.name)], ['Вид', SPECIES[p.species]], ['Порода', esc(p.breed)], ['Окрас', p.color ? `<span class="coatRow">${p.coat?.col ? swatch(p.coat) : ''}${esc(p.color)}</span>` : ''],
+    ['Пол', p.sex === 'f' ? 'Девочка' : p.sex === 'm' ? 'Мальчик' : ''], ['Дата рождения', p.birth ? date(p.birth) : ''], ['Возраст', ageText(p.birth)], ['Вес', w ? String(w.kg).replace('.', ',') + ' кг · ' + date(w.d) : ''],
+    ['Номер чипа', esc(p.chip)], ['Ветклиника', esc(p.vet)], ['Ближайшая процедура', next ? esc(next.title) + ' · ' + date(next.due) : ''], ['Особенности', esc(p.notes)], ['Владелец', esc(S.owner.name)], ['Телефон владельца', esc(S.owner.phone)]]
+  main.innerHTML = `<section class="hero pass"><div class="wrap passIn">
+    <button class="avaBtn" data-act="photo" aria-label="${p.photo ? 'Сменить фото' : 'Добавить фото'}">${ava(p, 168)}<span class="avaEdit">${p.photo ? 'Сменить фото' : 'Добавить фото'}</span></button>
+    <div class="heroText"><small style="color:inherit">Паспорт питомца</small><h1>${esc(p.name)}</h1><p>${[SPECIES[p.species], p.breed, ageText(p.birth)].filter(Boolean).map(esc).join(' · ')}</p>
+    <div class="row"><button class="btn ink" data-act="editPet">Изменить данные</button><button class="btn ghost dark" data-act="frame">Настроить рамку</button></div></div></div></section>
+  <div class="wrap grid">
+  <div class="card passport"><h2>Паспорт</h2><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b || none}</dd></div>`).join('')}</dl></div>
+  <div class="stack">
   <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
-    <div class="item"><div><b>Уведомления в Telegram</b><br><small>${S.owner.verified ? 'Номер подтверждён, напоминания приходят в чат с ботом.' : S.owner.synced ? 'Данные отправлены боту, номер ещё не подтверждён.' : 'Не подключены.'}</small></div><button class="btn main" data-act="telegram">${S.owner.synced ? 'Обновить' : 'Подключить'}</button></div>
-    <small>Питомцев в PetOS: ${S.pets.length}. Переключайся между ними вверху экрана.</small></div>
+    <div class="item"><div><b>Уведомления в Telegram</b><br><small>${S.owner.verified ? 'Номер подтверждён, напоминания приходят в чат с ботом.' : S.owner.synced ? 'Данные отправлены боту, номер ещё не подтверждён.' : 'Не подключены.'}</small></div><button class="btn main" data-act="telegram">${S.owner.synced ? 'Обновить' : 'Подключить'}</button></div></div>
   <div class="card"><h2>Данные</h2><p>Скачай копию, чтобы перенести данные на другое устройство или потом подключить к Life OS.</p>
     <div class="row"><button class="btn" data-act="backup">Сохранить копию</button><button class="btn ghost" data-act="restore">Восстановить из копии</button></div>
     <button class="link" data-act="delPet" style="justify-self:start">Удалить питомца из PetOS</button></div>
-  </div>`
+  </div></div>`
+}
+
+// Настройка рамки аватарки: стиль и цвет с живым образцом
+function frame() {
+  const p = pet(), f = { style: FRAMES[p.frame?.style] ? p.frame.style : 'solid', color: p.frame?.color || FRAME_COLORS[0][0] }
+  const draw = focus => {
+    open('Рамка аватарки', `<div class="stack"><div class="frPrev">${ava(p, 140, f)}</div>
+    <div class="pick"><b>Стиль</b><div class="sws">${Object.entries(FRAMES).map(([k, t]) => `<button type="button" class="frOpt" data-fs="${k}" aria-pressed="${f.style === k}" aria-label="${t}" title="${t}">${ava(p, 50, { style: k, color: f.color })}</button>`).join('')}</div></div>
+    ${f.style === 'none' || f.style === 'rainbow' ? '' : `<div class="pick"><b>Цвет</b><div class="sws">${FRAME_COLORS.map(([c, t]) => `<button type="button" class="dot" data-fc="${c}" style="background:${c}" aria-pressed="${f.color === c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></div>`}
+    <button class="btn main" id="frOk">Готово</button></div>`)
+    if (focus) boxBody.querySelector(focus)?.focus()
+    boxBody.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { f.style = b.dataset.fs; draw(`[data-fs="${f.style}"]`) })
+    boxBody.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { f.color = b.dataset.fc; draw(`[data-fc="${f.color}"]`) })
+    $('#frOk').onclick = () => { p.frame = { ...f }; box.close(); commit(); toast('Рамка сохранена') }
+  }
+  draw()
 }
 
 const CHANNELS = { sms: 'СМС', telegram: 'Telegram' }
 const ownerFields = o => `<label>Имя владельца<input id="oName" maxlength="40" required autocomplete="name" value="${esc(o.name)}"></label>
   <div class="two"><label>Телефон владельца<input id="oPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required pattern="\\+?[0-9 \\(\\)\\-]{10,20}" placeholder="+7 900 000-00-00" value="${esc(o.phone)}"></label>
   <label>Куда присылать уведомления<select id="oCh">${Object.entries(CHANNELS).map(([k, v]) => `<option value="${k}" ${o.channel === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-  <small>${o.verified ? 'Номер подтверждён через Telegram.' : 'Подтвердить номер и включить напоминания можно после регистрации: Профиль → Уведомления в Telegram. Рассылка по СМС пока не работает.'}</small>`
+  <small>${o.verified ? 'Номер подтверждён через Telegram.' : 'Подтвердить номер и включить напоминания можно после регистрации: вкладка с кличкой питомца → «Уведомления в Telegram». Рассылка по СМС пока не работает.'}</small>`
 function readOwner() { const phone = $('#oPhone').value.trim(); if (phone.replace(/\D/g, '').slice(-10) !== S.owner.phone.replace(/\D/g, '').slice(-10)) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }) }
 
 // Поля питомца: общие для регистрации и профиля. Порода и окрас перерисовываются при смене вида и породы.
@@ -438,7 +469,7 @@ async function storePhoto(file, max) {
   return (await shrink(file, Math.min(max, 480), .75)).url
 }
 function photo() {
-  open('Фото · ' + esc(pet().name), `<label class="btn main">Выбрать фото<input type="file" accept="image/*" id="ph" hidden></label>${pet().photo ? '<button class="btn ghost" id="phDel">Вернуть рисунок</button>' : ''}<p class="muted" id="phMsg"></p>`)
+  open('Фото · ' + esc(pet().name), `<div class="frPrev">${ava(pet(), 140)}</div><p class="muted">Фото обрежется по кругу, поэтому лучше выбрать снимок, где мордочка в центре.</p><label class="btn main">Выбрать фото<input type="file" accept="image/*" id="ph" hidden></label>${pet().photo ? '<button class="btn ghost" id="phDel">Вернуть рисунок</button>' : ''}<p class="muted" id="phMsg"></p>`)
   $('#phDel')?.addEventListener('click', () => { delete pet().photo; box.close(); commit() })
   $('#ph').onchange = async e => {
     $('#phMsg').textContent = 'Загружаем…'
@@ -551,7 +582,7 @@ setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const
 
 // ---------- события ----------
 const actions = {
-  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram,
+  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram, frame,
   startWalk: () => { S.walking = { pet: pet().id, start: Date.now() }; commit() },
   cancelWalk: () => { S.walking = null; commit() },
   stopWalk: () => { const w = S.walking, m = Math.max(1, Math.round((Date.now() - w.start) / 6e4)), t = new Date(w.start), p = S.pets.find(x => x.id === w.pet) || pet(); S.walking = null; const d = dayOf(iso(t), p); d.walks.push({ min: m, t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }); commit(); toast('Прогулка ' + m + ' мин записана') },
