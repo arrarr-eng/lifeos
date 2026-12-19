@@ -251,3 +251,30 @@ section.card>.row.between,.passport>.row.between{flex-wrap:nowrap;align-items:st
 section.card>.row.between h2,.passport>.row.between h2{flex:1}
 .sec{align-items:start}
 @media(min-width:761px){.mo .mk{--z:22px;border-radius:7px}.mo button{min-height:74px}.mks{gap:3px}}
+
+/* трекер самочувствия */
+.block{margin-bottom:20px}
+.ti{width:26px;height:26px;flex:none;vertical-align:middle}
+.ti.off{opacity:.3}
+.trk{display:grid;gap:4px;width:100%}
+.trkRow{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.trkRow:first-child{border-top:0}
+.trkName{display:flex;align-items:center;gap:10px;flex:0 0 7.5em}
+.trkName .ti{width:34px;height:34px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 220px}
+.opt{min-height:44px;padding:8px 16px;border-radius:30px;font-weight:500;box-shadow:inset 0 0 0 2px var(--line);background:var(--bg)}
+.opt[aria-pressed=true]{background:var(--c);color:#fff;box-shadow:none}
+.alert{display:flex;align-items:center;gap:14px;border-radius:20px;padding:14px 18px;font-weight:500;background:var(--card)}
+.alert .ti{width:34px;height:34px}
+.alert.bad{background:var(--coral);color:#fff}
+.alert.bad .ti{background:#fff;border-radius:50%;padding:3px}
+.alert.warn{background:var(--coralSoft);color:var(--ink);border-radius:20px;padding:14px 18px}
+.mo .ti,.yr .ti{width:16px;height:16px}
+.cnt{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:500;margin-right:4px}
+.legend .ti{width:18px;height:18px}
+.ev .ti{width:24px;height:24px}
+span.ev{min-height:32px}
+.daybox .trk{justify-self:stretch}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--c);border-radius:10px;padding:2px 9px;vertical-align:middle}
+.cal>.row.between>div:first-child{flex:1 1 180px}
+@media(min-width:761px){.mo .ti{width:22px;height:22px}}
