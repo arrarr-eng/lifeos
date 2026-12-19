@@ -155,7 +155,38 @@ function open(title, html) { boxBody.innerHTML = `<h2>${title}</h2>` + html; if 
 const pet = () => S.pets.find(p => p.id === S.cur) || S.pets[0]
 const dayOf = (k, p = pet()) => ((S.days[k] ??= {})[p.id] ??= { care: [], mood: 0, walks: [], note: '' })
 const peek = (k, p = pet()) => S.days[k]?.[p.id] || { care: [], mood: 0, walks: [], note: '' }
-const ageText = b => { if (!b) return ''; const d = new Date(), x = asDate(b); let m = (d.getFullYear() - x.getFullYear()) * 12 + d.getMonth() - x.getMonth() - (d.getDate() < x.getDate()); if (m < 0) return ''; return m < 12 ? m + ' ' + plural(m, 'месяц', 'месяца', 'месяцев') : Math.floor(m / 12) + ' ' + plural(Math.floor(m / 12), 'год', 'года', 'лет') }
+function ageText(b,now=today()){
+  if(!b||b>now)return ''
+  const born=asDate(b), d=asDate(now)
+  if(!Number.isFinite(born.getTime()))return ''
+  const anniversary=Math.min(born.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate())
+  const months=(d.getFullYear()-born.getFullYear())*12+d.getMonth()-born.getMonth()-(d.getDate()<anniversary)
+  if(!months){
+    const days=diff(now,b)
+    return days===0?'Первый день':days+' '+plural(days,'день','дня','дней')
+  }
+  const y=Math.floor(months/12),m=months%12
+  return [y?y+' '+plural(y,'год','года','лет'):'',m?m+' '+plural(m,'месяц','месяца','месяцев'):''].filter(Boolean).join(' ')
+}
+function editBirth(){
+  const p=pet()
+  open('Дата рождения · '+esc(p.name),`<form id="birthForm">
+    <label>Дата рождения<input type="date" id="birthDate" max="${today()}" required value="${esc(p.birth)}"></label>
+    <output id="agePreview" for="birthDate"></output>
+    <button class="btn main">Сохранить</button></form>`)
+  const field=$('#birthDate')
+  field.oninput=()=>{
+    $('#agePreview').textContent=field.value&&field.validity.valid?'Возраст сегодня · '+ageText(field.value):'Возраст рассчитается автоматически'
+  }
+  field.oninput()
+  $('#birthForm').onsubmit=e=>{
+    e.preventDefault()
+    if(!field.checkValidity())return
+    p.birth=field.value
+    box.close()
+    commit()
+  }
+}
 const lastWeight = p => p.weights?.length ? p.weights[p.weights.length - 1] : null
 const dueList = p => S.health.filter(h => h.pet === p.id && h.due).sort((a, b) => a.due.localeCompare(b.due))
 function dueTag(k) { const n = diff(k, today()); return n < 0 ? `<span class="due late">просрочено на ${-n} ${plural(-n, 'день', 'дня', 'дней')}</span>` : n === 0 ? '<span class="due late">сегодня</span>' : n <= 14 ? `<span class="due soon">через ${n} ${plural(n, 'день', 'дня', 'дней')}</span>` : `<span class="due">${fmt(k)}</span>` }
@@ -413,8 +444,8 @@ function dashboard(p,k){
   return `<div class="wrap">
   <section class="banner">
     <div><h1>${esc(p.name)} ${p.sex?'<em>'+(p.sex==='m'?'♂':'♀')+'</em>':''}</h1>
-    <p>${esc(p.breed||SPECIES[p.species])}${p.breed==='Бенгальская'?' кошка':''}${p.birth?' · '+ageText(p.birth):''}</p>
-    <div class="pills"><button data-act="addWeight" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
+    <p>${esc(p.breed||SPECIES[p.species])}${p.breed==='Бенгальская'?' кошка':''}${p.birth?'<span class="petAge">'+ageText(p.birth)+'</span>':''}</p>
+    <div class="pills"><button data-act="addWeight" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button class="birthday" data-act="editBirth" aria-label="Дата рождения${p.birth?' · '+esc(p.birth.split('-').reverse().join('.')):''}">${ic('cal')}${p.birth?esc(p.birth.split('-').reverse().join('.')):'Дата рождения'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
     <div class="scene">${p.photo?`<img src="${esc(img(p.photo))}" alt="">`:p.breed==='Бенгальская'?'<div class="bengal"></div>':drawPet(p,true)}</div>
     <svg class="marks" viewBox="0 0 600 200" fill="none" stroke="#9980dd" stroke-width="3" stroke-linecap="round"><path d="M56 96Q14 61 38 59Q49 59 53 73Q62 44 74 59Q82 68 56 96Z M530 55q16 0 17-22 0 21 17 22-16 0-17 20-1-20-17-20Z M412 25l4 15m-10-6 15-3 M90 145v20m-10-10h20 M190 21l-7-13m-4 21-14-6"/></svg>
   </section>
@@ -698,7 +729,7 @@ function restore() {
 
 // ---------- события ----------
 const actions = {
-  chooseFur,
+  chooseFur, editBirth,
   switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
   history:historyLog,supply:()=>supply(),
   date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
