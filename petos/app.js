@@ -223,8 +223,8 @@ function hero(p, title, text, extra = '') {
 }
 
 let selected = today()
-const categories = ['Питание','Вода','Лоток','Самочувствие']
-const options = [['Поел','Сухой корм','Влажный корм','Лакомство','Другое'],['Выпил','Долили'],['Стул','Моча'],['Всё хорошо','Вялость','Нет аппетита','Рвота','Другое']]
+const categories = ['Питание','Вода','Стул','Рвота']
+const options = [['Поел','Сухой корм','Влажный корм','Лакомство','Другое'],['Выпил','Долили'],['Стул'],['Рвота']]
 const stool = ['Не указано','Обычный','Твёрдый','Мягкий','Жидкий','Со слизью','С кровью','Другое']
 const unit = ['г','мл']
 const amount = n => Number(n.toFixed(2)).toLocaleString('ru')
@@ -238,7 +238,7 @@ function logForm(i,old,kind){
   open(categories[n],`<form id="entry">
     <div class="pair"><label>Дата<input type="date" name="date" required max="${today()}" value="${old?.date||selected}"></label>
     <label>Время<input type="time" required name="time" value="${old?.time||clock()}"></label></div>
-    <label>${['Корм','Вода','Событие','Состояние'][n]}<select name="kind">${listOptions(options[n],old?.kind||kind)}</select></label>
+    <label>${['Корм','Вода','Событие','Состояние'][n]}<select name="kind">${listOptions(old&&!options[n].includes(old.kind)?[old.kind]:options[n],old?.kind||kind)}</select></label>
     ${n<2?`<label>Количество, ${unit[n]}<input name="qty" type="number" step=".01" min=".01" inputmode="decimal" placeholder="Необязательно" value="${old?.qty??''}"></label>`:''}
     ${n===2?`<label id="texture">Какой стул<select name="texture">${listOptions(stool,old?.texture)}</select></label>`:''}
     <label>Комментарий<textarea name="note" maxlength="500" placeholder="${['Марка корма, вкус…','Из миски или фонтанчика…','Цвет, примеси…','Что заметили…'][n]}">${esc(old?.note)}</textarea></label>
@@ -257,7 +257,7 @@ function logForm(i,old,kind){
     data.qty=data.qty?Number(data.qty):null
     if(old)Object.assign(old,data)
     else events().push({...data,n,id:uid()})
-    undoId=null;selected=data.date;box.close();commit()
+    selected=data.date;box.close();commit()
   }
 }
 function journal(rows,dates=false){
@@ -266,22 +266,20 @@ function journal(rows,dates=false){
 function historyLog(){
   open('Дневник',`<select id="filter"><option>Все записи</option>${listOptions(categories)}</select><div id="rows"></div>`)
   const f=$('#filter')
-  f.onchange=()=>$('#rows').innerHTML=journal(sorted().filter(x=>!f.selectedIndex||x.n===f.selectedIndex-1),true)||'<p class="muted">Пока нет записей</p>'
+  f.onchange=()=>$('#rows').innerHTML=journal(sorted().filter(x=>!f.selectedIndex||trackIndex(x)===f.selectedIndex-1),true)||'<p class="muted">Пока нет записей</p>'
   f.onchange()
 }
 const sorted=()=>events().slice().reverse().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))
-let period=0, metric=2, undoId=null
+let period=0, metric=2
 const ranges=['Неделя','Месяц','Год']
 const labels=['Питание','Вода','Стул','Рвота']
 const quickKinds=['Поел','Выпил','Стул','Рвота']
 const trackIndex=x=>x.n===0?0:x.n===1&&x.kind==='Выпил'?1:x.n===2&&x.kind==='Стул'?2:x.n===3&&x.kind==='Рвота'?3:-1
-let previousAbsence=false
+
 function quick(n){
-  previousAbsence=n===2&&!!peek(selected).noStool
   const item={id:uid(),n,date:selected,time:clock(),kind:quickKinds[n],note:''}
   if(n===2) delete dayOf(selected).noStool
   events().push(item)
-  undoId=item.id
   commit()
 }
 function marksByDay(rows){
@@ -316,10 +314,9 @@ function calendar(){
   const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')
   function cell(k){
     const a=marks.get(k)||[0,0,0,0], future=k>now
-    const no=peek(k).noStool&&!a[2]
-    const desc=labels.map((l,i)=>l+' '+(a[i]||(i===2&&no?'не было':'нет записи'))).join(', ')
+    const desc=labels.map((l,i)=>l+' '+(a[i]||'нет записи')).join(', ')
     const icons=a.map((v,i)=>`<span>${symbol(i,v)}${period===0&&v?'<b>'+v+'</b>':''}</span>`).join('')
-    return `<button data-pick="${k}" ${future?'disabled':''} aria-label="${fmt(k)}, ${desc}" aria-pressed="${selected===k}" class="${now===k?'now ':''}${no?'absent ':''}">${+k.slice(-2)}${future?'':'<span class="symbols">'+icons+'</span>'}</button>`
+    return `<button data-pick="${k}" ${future?'disabled':''} aria-label="${fmt(k)}, ${desc}" aria-pressed="${selected===k}" class="${now===k?'now ':''}">${+k.slice(-2)}${future?'':'<span class="symbols">'+icons+'</span>'}</button>`
   }
   function month(k){
     const d=asDate(k), n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
@@ -328,7 +325,7 @@ function calendar(){
       const day=shift(k,i)
       if(period===1)return cell(day)
       const active=marks.get(day)?.[metric]
-      return `<i class="${day>now?'future':active?'s'+metric:metric===2&&peek(day).noStool?'miss':''}"></i>`
+      return `<i class="${day>now?'future':active?'s'+metric:''}"></i>`
     }).join('')
     return `<span class="dates">${period===1?head:''}${'<i></i>'.repeat(first)}${content}</span>`
   }
@@ -342,68 +339,134 @@ function calendar(){
     <div class="period"><button data-move="-1" aria-label="Назад">${ic('left')}</button><b>${caption}</b><button data-move="1" aria-label="Вперёд" ${movePeriod(1)>now?'disabled':''}>${ic('right')}</button></div>
     <div class="legend">${labels.map((x,i)=>period===2?`<button data-metric="${i}" aria-pressed="${metric===i}">${symbol(i)}${x}</button>`:`<span>${symbol(i)}${x}</span>`).join('')}</div>
     ${body}
-    <div class="calFoot"><small>Серый — нет отметки. Оранжевый — стула не было.${period===2?' Выбери показатель и открой месяц.':''}</small><button class="link" data-shift="0">Сегодня</button></div>
+    <div class="calFoot"><small>Серый — нет отметки.${period===2?' Выбери показатель и открой месяц.':''}</small><button class="link" data-shift="0">Сегодня</button></div>
   </section>`
 }
 function alerts(rows,now=new Date()){
   const k=iso(now), last=rows.find(x=>trackIndex(x)===2&&x.date<=k)
   const hours=last?Math.floor((now-new Date(last.date+'T'+last.time))/36e5):null
-  const recent=[0,-1,-2].map(n=>shift(k,n))
-  const dry=recent.filter(d=>peek(d).noStool&&(!last||last.date<d)).length>=2
   const vomit=rows.filter(x=>trackIndex(x)===3&&x.date>=shift(k,-6)&&x.date<=k)
   const repeat=vomit.length>1, days=new Set(vomit.map(x=>x.date)).size
-  const warning=dry||hours>=48
+  const warning=hours>=48
   const notes=[]
-  if(warning)notes.push(dry&&hours<48?'Два дня отмечены без стула. Если стула нет 48 часов, свяжись с ветеринаром сейчас.':'С последней отметки стула прошло '+hours+' ч. Проверь, не пропущена ли запись. Если стула действительно нет 48 часов, свяжись с ветеринаром сейчас.')
+  if(warning)notes.push('С последней отметки стула прошло '+hours+' ч. Проверь, не пропущена ли запись. Если стула действительно нет 48 часов, свяжись с ветеринаром сейчас.')
   else if(hours>=24)notes.push('Прошли сутки без отметки стула. Проверь лоток и обнови дневник.')
   if(repeat)notes.push('Повторная рвота за последние 7 дней. Эпизодов — '+vomit.length+', дней с рвотой — '+days+'. Свяжись с ветеринаром как можно скорее.')
   else if(vomit[0]?.date===k)notes.push('Отмечена рвота. При повторении, вялости, отказе от еды или крови в рвоте срочно свяжись с ветеринаром.')
   if(!notes.length)return ''
   return `<div class="notice ${warning||repeat?'urgent':''}" role="alert"><b>Проверь сейчас · ${fmt(k)}</b>${notes.map(x=>'<p>'+x+'</p>').join('')}<small>Если кот тужится, а мочи мало или нет, немедленно в ветклинику.</small></div>`
 }
-function waterGoal(){
-  open('Выпитая вода',`<form id="goal">
-    <label>Ориентир на день, мл<input type="number" name="ml" inputmode="decimal" min="1" step="any" value="${esc(pet().waterGoal||'')}" placeholder="Не задан"></label>
-    <small>Укажи согласованный с ветеринаром объём питья из миски или фонтанчика. Влага из еды здесь не учитывается. Для отключения оставь поле пустым.</small>
+function portion(kg,c={}){
+  if(!(kg>0))return {}
+  const water=kg*52
+  const factor={fixed:1.2,intact:1.4}[c.mode]
+  const kcal=c.mode==='vet'?Number(c.energy):factor*70*Math.pow(kg,.75)
+  const share=Number(c.share)/100
+  if(!(kcal>0&&share>=0&&share<=1))return {water}
+  const dry=share===0?0:c.dry>0?kcal*share*100/c.dry:null
+  const wet=share===1?0:c.wet>0?kcal*(1-share)*100/c.wet:null
+  const moisture=(g,m)=>g===0?0:g!=null&&m!=null&&m!==''?g*m/100:null
+  const a=moisture(dry,c.dm),b=moisture(wet,c.wm)
+  return {water,kcal,dry,wet,foodWater:a!=null&&b!=null?a+b:null}
+}
+function numbers(v){
+  const show=(x,u)=>x==null?'—':amount(Math.round(x*10)/10)+' '+u
+  return `<span class="numbers"><span>Сухой<b>${show(v.dry,'г')}</b></span><span>Влажный<b>${show(v.wet,'г')}</b></span><span>Вся вода<b>${show(v.water,'мл')}</b></span></span>`
+}
+function dailyPlan(p){
+  if(p.species!=='cat')return ''
+  const v=portion(lastWeight(p)?.kg,p.diet)
+  return `<button data-act="diet" class="plan" aria-label="Настроить суточный рацион"><span class="planTitle">${v.kcal?'На сутки · ≈ '+Math.round(v.kcal)+' ккал':'Рассчитать на сутки'} ${ic('pen')}</span>${numbers(v)}${v.water?'<small>Вода включает влагу корма</small>':''}</button>`
+}
+function diet(){
+  const p=pet(),kg=lastWeight(p)?.kg,c=p.diet||{}
+  const field=(name,title,val,max,min=0)=>`<label>${title}<input type="number" step="any" min="${min}" max="${max}" name="${name}" inputmode="decimal" value="${esc(val??'')}"></label>`
+  open('Вес и рацион',`<form id="diet">
+    <label>Вес сегодня, кг<input type="number" name="kg" required step="0.01" min="0.01" max="150" inputmode="decimal" value="${kg??''}"></label>
+    <div id="est"></div>
+    <label>Расчёт калорий<select name="mode">
+    <option value="">Только вес и вода</option>
+    <option value="fixed">Взрослый кот после кастрации</option>
+    <option value="intact">Взрослый кот без кастрации</option>
+    <option value="vet">По назначению ветеринара</option></select></label>
+    <small>Формулы подходят здоровым взрослым кошкам с нормальным весом. При болезни, росте, беременности или коррекции веса согласуй питание и воду с врачом.</small>
+    <div id="energy">${field('energy','Ккал в сутки для основного корма',c.energy,10000,1)}</div>
+    <div id="foods" class="stack">
+    <label>Доля калорий сухого корма, %<input type="number" name="share" min="0" max="100" step="1" inputmode="numeric" value="${esc(c.share??50)}"></label>
+    <small>0% — только влажный, 100% — только сухой. Для смеси укажи пропорцию по калориям.</small>
+    <div id="dryFields" class="pair">${field('dry','Сухой, ккал/100 г',c.dry,1000,1)}${field('dm','Влажность, %',c.dm,100)}</div>
+    <div id="wetFields" class="pair">${field('wet','Влажный, ккал/100 г',c.wet,1000,1)}${field('wm','Влажность, %',c.wm,100)}</div>
+    <small>Возьми калорийность с упаковки. Если указаны ккал/кг, раздели на 10. Влажность можно пропустить.</small></div>
     <button class="btn main">Сохранить</button></form>`)
-  $('#goal').onsubmit=e=>{
+  const f=$('#diet'),el=f.elements
+  el.mode.value=c.mode||''
+  const read=()=>Object.fromEntries(new FormData(f))
+  function update(){
+    const m=el.mode.value,s=Number(el.share.value)
+    for(const [id,visible,key] of [['energy',m==='vet','energy'],['foods',!!m,'share'],['dryFields',!!m&&s>0,'dry'],['wetFields',!!m&&s<100,'wet']]){
+      $('#'+id).style.display=visible?'grid':'none'
+      el[key].required=visible
+      el[key].disabled=!visible
+    }
+    const v=portion(+el.kg.value,read())
+    $('#est').innerHTML=numbers(v)+`<small>${v.kcal?'≈ '+Math.round(v.kcal)+' ккал в сутки. ':''}Вода из всех источников.${v.foodWater!=null?' В порции ≈ '+Math.round(v.foodWater)+' мл влаги.':''} Не ограничивай питьё.</small>`
+  }
+  f.oninput=update;f.onchange=update;update()
+  f.onsubmit=e=>{
     e.preventDefault()
-    pet().waterGoal=Number(e.target.ml.value)||null
-    box.close()
-    commit()
+    const {kg:value,...data}=read()
+    if(+value!==kg)recordWeight(p,+value,today())
+    p.diet={...c,...data}
+    box.close();commit()
   }
 }
-function waterLine(rows){
-  const water=rows.filter(x=>trackIndex(x)===1)
-  const measured=water.filter(x=>x.qty>0)
-  const volume=measured.reduce((sum,x)=>sum+x.qty,0)
-  const goal=pet().waterGoal
-  const gap=water.length-measured.length
-  return `<div class="waterLine"><span>${symbol(1)} ${measured.length?amount(volume)+' мл':'Объём не указан'}${goal?' из '+amount(goal)+' мл':''}</span>
-    <button class="link" data-act="waterGoal">${goal?'Изменить':'Задать ориентир'}</button>
-    ${goal?'<progress aria-label="Измерено за день" value="'+volume+'" max="'+Number(goal)+'"></progress>':''}
-    ${gap?'<small>Без объёма — '+gap+'. Нажми на запись в дневнике, чтобы добавить мл.</small>':''}</div>`
+function recordWeight(p,kg,d){
+  p.weights=(p.weights||[]).filter(x=>x.d!==d).concat({d,kg}).sort((a,b)=>a.d.localeCompare(b.d))
+}
+function guide(){
+  return `<details class="help"><summary>Справка · вода, обезвоживание и корм</summary>
+  <h3>Сколько воды нужно коту?</h3>
+  <p>Ориентир для здорового взрослого кота нормального телосложения — около 52 мл на кг в сутки. Это вода из миски, фонтанчика и еды вместе. Свежая вода должна быть доступна всегда.</p>
+  <p>За сутки сложи начальный объём и всё, что долили. Вычти остаток и учти проливы и испарение. При общей миске расход одного кота определить сложно. «+» отмечает один подход. Чтобы указать мл, открой запись в дневнике. Если вводишь общий объём один раз, не дублируй его по подходам.</p>
+  <p>Вода в корме ≈ съеденные граммы × влажность / 100. Например, в 85 г корма с влажностью 80% около 68 мл. Сложи влагу всех порций и выпитую воду. По числу подходов к миске обезвоживание определить нельзя.</p>
+  <h3>Как заметить обезвоживание?</h3>
+  <p>Обрати внимание на сухие или липкие дёсны, вялость, слабость и снижение аппетита. Если аккуратно приподнять кожу над лопатками, она обычно быстро расправляется. Медленное расправление — тревожный признак. У пожилых кошек этот тест менее надёжен.</p>
+  <p>Если подозреваешь обезвоживание или рвота повторяется, сразу свяжись с ветеринаром. Если кот тужится и мочи почти нет, срочно в клинику. Не жди предупреждения в приложении.</p>
+  <h3>Сколько дать сухого и влажного корма?</h3>
+  <p>Нажми «Рассчитать на сутки» в карточке кота. Для здорового взрослого кота начальная оценка в ккал — 70 × вес в кг в степени 0,75 × коэффициент. После кастрации коэффициент 1,2, без неё — 1,4. Потребность зависит от активности и упитанности. При заболевании используй назначение врача.</p>
+  <p>Граммы каждого корма = его доля суточных калорий в ккал × 100 / ккал на 100 г. Например, при 200 ккал и делении поровну корм с 400 ккал/100 г даст 25 г сухого, а с 100 ккал/100 г — 100 г влажного. Это две части одного рациона. Лакомства тоже входят в суточные калории.</p>
+  <p>Напоминания видны только в открытом приложении.</p>
+  <a target="_blank" rel="noopener" href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/hydration">Cornell · Вода</a> · <a target="_blank" rel="noopener" href="https://www.merckvetmanual.com/multimedia/table/daily-maintenance-energy-requirements-for-dogs-and-cats">Merck · Энергия</a></details>`
+}
+let removed=null
+function subtract(n){
+  const x=sorted().find(item=>item.date===selected&&trackIndex(item)===n)
+  if(!x)return
+  const list=events(),index=list.indexOf(x)
+  removed={x,index,list}
+  list.splice(index,1)
+  commit()
+  toast('Убрано · '+x.kind+' '+x.time)
+  const undo=document.createElement('button')
+  undo.textContent='Вернуть'
+  undo.onclick=()=>{
+    if(removed?.x===x&&events()===list){
+      list.splice(index,0,x);removed=null;commit()
+    }
+    $('#toast').classList.remove('on')
+  }
+  $('#toast').append(undo)
 }
 function tracking(rows,k){
-  const undo=rows.find(x=>x.id===undoId)
   const tiles=labels.map((name,n)=>{
-    const a=rows.filter(x=>trackIndex(x)===n)
-    const total=a.reduce((s,x)=>s+(x.qty||0),0)
-    const count=a.length
-    const sub=total?amount(total)+' '+unit[n]+(a.some(x=>!x.qty)?' + без объёма':''):count?'В '+a[0].time:n===2&&peek(k).noStool?'Стула не было':'Нет отметок'
-    return `<button class="tile t${n}" data-quick="${n}" aria-label="Добавить: ${name}. Отметок: ${count}"><strong>${n===2?'Лоток · стул':name}</strong><b>${count} ${plural(count,'раз','раза','раз')}</b><small>${sub}</small>${n===3?'<i class="sick">'+symbol(3)+'</i>':painting(n)}<i class="addIcon">${ic('plus')}</i></button>`
+    const count=rows.filter(x=>trackIndex(x)===n).length
+    return `<section class="tile t${n}">
+      <strong>${name}</strong>
+      <div class="tally">${n===3?symbol(3):painting(n)}<b aria-live="polite">${count}</b></div>
+      <div class="stepper"><button data-minus="${n}" aria-label="Убрать последнюю отметку · ${name}" ${count?'':'disabled'}>−</button><button data-quick="${n}" aria-label="Добавить · ${name}">+</button></div>
+    </section>`
   }).join('')
-  const hasStool=rows.some(x=>trackIndex(x)===2)
-  return `<div class="tiles">${tiles}</div>
-    ${undo?`<div class="undo" role="status">${undo.kind} · ${esc(undo.time)}<button class="link" data-entry="${undo.id}">Уточнить</button><button class="link" data-undo="${undo.id}">Отменить</button></div>`:''}
-    <div class="trackTools">${hasStool?'':`<button data-act="noStool" aria-pressed="${!!peek(k).noStool}">${peek(k).noStool?'✓ ':''}Стула не было</button>`}<button data-log="2" data-kind="Моча">+ Моча</button><button data-log="3">Самочувствие</button></div>
-    <div class="liveAlerts" aria-live="polite">${alerts(sorted())}</div>${calendar()}${waterLine(rows)}
-    <details class="help"><summary>Как учитывать воду и когда обращаться к врачу</summary>
-    <p>Один «+» — одно наблюдение. Нажми «Уточнить» или открой запись в дневнике, чтобы внести мл, граммы или вид стула. Для мочи есть отдельная кнопка «+ Моча».</p>
-    <p>Число подходов к миске не показывает, достаточно ли воды. Измеряй выпитое, учитывай влагу из корма. При подозрении на обезвоживание обратись к ветеринару.</p>
-    <p>При повторной рвоте, крови, вялости или потере аппетита свяжись с ветеринаром без промедления. Если кот тужится и мочи почти нет, сразу в клинику. Не жди срабатывания трекера.</p>
-    <p>Предупреждения видны только в открытом приложении. Интервалы считаются по времени записей, его можно исправить в дневнике.</p>
-    <a href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/hydration" target="_blank" rel="noopener">Cornell · Вода</a> · <a href="https://vcahospitals.com/animal-medical-center-marysville/know-your-pet/constipation-in-cats" target="_blank" rel="noopener">VCA · Запор</a> · <a href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/vomiting" target="_blank" rel="noopener">Cornell · Рвота</a></details>`
+  return `<div class="tiles">${tiles}</div><div class="liveAlerts" aria-live="polite">${alerts(sorted())}</div>${calendar()}${guide()}`
 }
 function dashboard(p,k){
   const rows=sorted().filter(x=>x.date===k)
@@ -415,10 +478,10 @@ function dashboard(p,k){
   <section class="banner">
     <div><h1>${esc(p.name)} ${p.sex?'<em>'+(p.sex==='m'?'♂':'♀')+'</em>':''}</h1>
     <p>${esc(p.breed||SPECIES[p.species])}${p.breed==='Бенгальская'?' кошка':''}${p.birth?' · '+ageText(p.birth):''}</p>
-    <div class="pills"><button data-act="addWeight">${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
+    <div class="pills"><button data-act="${p.species==='cat'?'diet':'addWeight'}" >${ic('scale')}${w?amount(w.kg)+' кг':'Указать вес'}</button><button data-go="pet">Профиль ${ic('right')}</button></div></div>
     <div class="scene">${p.photo?`<img src="${esc(img(p.photo))}" alt="">`:p.breed==='Бенгальская'?'<div class="bengal"></div>':drawPet(p,true)}</div>
     <svg class="marks" viewBox="0 0 600 200" fill="none" stroke="#9980dd" stroke-width="3" stroke-linecap="round"><path d="M56 96Q14 61 38 59Q49 59 53 73Q62 44 74 59Q82 68 56 96Z M530 55q16 0 17-22 0 21 17 22-16 0-17 20-1-20-17-20Z M412 25l4 15m-10-6 15-3 M90 145v20m-10-10h20 M190 21l-7-13m-4 21-14-6"/></svg>
-  </section>
+  ${dailyPlan(p)}</section>
   <div class="daybar"><div class="row"><h2>${day}, ${date}</h2><button data-shift="-1" aria-label="Предыдущий день">${ic('left')}</button>
   <button data-shift="1" aria-label="Следующий день" ${k>=today()?'disabled':''}>${ic('right')}</button><button data-act="date" aria-label="Выбрать дату">${ic('cal')}</button></div>
   <button class="btn main" data-act="choose" aria-label="Добавить запись">${ic('plus')}<span>Добавить запись</span></button></div>
@@ -448,7 +511,7 @@ function viewToday(){
   main.innerHTML=dashboard(p,k)+`<div class="wrap grid daily">
   <div class="stack">
     <section class="card"><div class="row between"><h2>${ic('book')} Дневник</h2><button class="link" data-act="history">Вся история →</button></div>
-    ${journal(rows)||'<button class="placeholder" data-act="choose"><b>Записей пока нет</b><span>Добавь кормление, воду или наблюдение</span></button>'}</section>
+    ${journal(rows)||'<button class="placeholder" data-act="choose"><b>Записей пока нет</b><span>Нажми «+» на нужной карточке</span></button>'}</section>
     <div class="card"><h2>Как настроение?</h2><div class="moods">${MOODS.map((m,i)=>`<button aria-pressed="${d.mood===i+1}" data-mood="${i+1}">${face(i)}${m}</button>`).join('')}</div></div>
   </div><div class="stack">
     <div class="card"><div class="row between"><h2>Скоро по здоровью</h2><button class="link" data-go="health">Все</button></div>
@@ -629,7 +692,7 @@ function healthDone(id) {
 function addWeight() {
   const w = lastWeight(pet())
   open('Вес · ' + esc(pet().name), `<form id="wForm"><div class="two"><label>Килограммов<input id="kg" type="number" min="0.01" max="150" step="0.01" required value="${w ? w.kg : ''}"></label><label>Дата<input id="kgD" type="date" max="${today()}" value="${today()}" required></label></div><button class="btn main">Записать</button></form>`)
-  $('#wForm').onsubmit = e => { e.preventDefault(); const kg = +(+$('#kg').value).toFixed(2), d = $('#kgD').value; if (!(kg > 0) || !d) return; const p = pet(); p.weights = (p.weights || []).filter(x => x.d !== d).concat({ d, kg }).sort((a, b) => a.d.localeCompare(b.d)); box.close(); commit() }
+  $('#wForm').onsubmit = e => { e.preventDefault(); const kg = +(+$('#kg').value).toFixed(2), d = $('#kgD').value; if (!(kg > 0) || !d) return; recordWeight(pet(),kg,d); box.close(); commit() }
 }
 
 // Фото: уменьшаем в браузере, затем загружаем в аккаунт (assets) или, без аккаунта, храним небольшим data:-URL.
@@ -699,8 +762,7 @@ function restore() {
 
 // ---------- события ----------
 const actions = {
-  noStool:()=>{const d=dayOf(selected);d.noStool=!d.noStool;commit()},
-  chooseFur, waterGoal,
+  chooseFur, diet,
   switchPet:()=>open('Питомцы',S.pets.map(p=>`<button class="item" data-pet="${esc(p.id)}">${ava(p)}${esc(p.name)}</button>`).join('')+'<button class="link" data-act="newPet">+ Питомец</button>'),
   history:historyLog,supply:()=>supply(),
   date:()=>{open('День дневника',`<input type="date" id="day" max="${today()}" value="${selected}"><button class="link" data-shift="0">Сегодня</button>`);$('#day').onchange=e=>{if(e.target.value&&e.target.checkValidity()){selected=e.target.value;box.close();render()}}},
@@ -716,11 +778,7 @@ document.addEventListener('click', e => {
   if(ds.shift){selected=+ds.shift?shift(selected,+ds.shift):today();box.close();render();return}
   if(ds.stock)return supply(stock()[+ds.stock])
   if(ds.quick)return quick(+ds.quick)
-  if(ds.undo){
-    const i=events().findIndex(x=>x.id===ds.undo&&x.id===undoId)
-    if(i>=0){events().splice(i,1);if(previousAbsence&&!events().some(x=>x.date===selected&&trackIndex(x)===2))dayOf(selected).noStool=true;undoId=null;commit()}
-    return
-  }
+  if(ds.minus)return subtract(+ds.minus)
   if(ds.mode){period=+ds.mode;render();return}
   if(ds.metric){metric=+ds.metric;render();return}
   if(ds.move){const k=movePeriod(+ds.move);selected=k>today()?today():k;render();return}
