@@ -13,9 +13,11 @@ function switchView(i){view=i;stylist();scrollTo(0,0)}
 function stylist(){
 main.innerHTML=`<div class="row heading"><h1>Стилист</h1><button class="primary" onclick="editPiece()">＋ Вещь</button></div><div class="tabs">${['Образы','Гардероб','Мой стиль','Покупки'].map((x,i)=>`<button class="${i===view?'chosen':''}" onclick="switchView(${i})">${x}</button>`).join('')}</div><div id="sty"></div>`
 ;[outfits,collection,profilePage,shopping][view]();paint()}
+// Сезоны из карточки вещи: до +5° — зима и осень, +6…+16° — весна и осень, выше +16° — лето.
+const seasonOk=x=>!temp||(x.seasons?.length?x.seasons.some(s=>[[2,3],[0,2],[1]][temp-1].includes(s)):!x.temp||x.temp===temp)
 function autoContext(){let txt=day(wearDate).tasks.map(t=>t.title).join(' ');return /офис|работ|совещан|переговор/i.test(txt)?1:/театр|свидан|ресторан|ужин/i.test(txt)?3:/прогул|парк|поход/i.test(txt)?2:0}
 function makeSet(i,used){
-let c=context||autoContext()||preferred(),all=wardrobe().filter(x=>x.status!==2&&(!temp||!x.temp||x.temp===temp)),fixed=all.find(x=>x.id===lockId),out=[]
+let c=context||autoContext()||preferred(),all=wardrobe().filter(x=>x.status!==2&&seasonOk(x)),fixed=all.find(x=>x.id===lockId),out=[]
 if(lockId&&!fixed)return []
 function add(cat){
 let xs=all.filter(x=>x.cat===cat)

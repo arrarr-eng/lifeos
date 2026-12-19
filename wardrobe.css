@@ -1,0 +1,42 @@
+/* Гардероб: добавление вещи и карточка */
+.wDrop{width:100%;flex-direction:column;gap:6px;padding:26px 16px;border:1px dashed #58394c88;border-radius:22px;background:#fff6}
+.wDrop svg{width:30px;height:30px}.wDrop b{font-weight:500;font-size:17px}.wDrop small{font-size:13px;opacity:.8}
+.wAlt{flex-wrap:wrap;justify-content:stretch}.wAlt button{flex:1;min-height:44px}
+#wMsg:empty,#wWarn:empty{display:none}#wMsg,#wWarn{color:#9b1b3a}
+.wBusy{display:grid;justify-items:center;gap:14px;padding:10px 0 20px;text-align:center}
+.wBusy img{width:min(220px,70%);aspect-ratio:1;object-fit:contain;border-radius:20px;background:#fff}
+.wBusy p:after{content:"";display:block;width:26px;height:26px;margin:14px auto 0;border-radius:50%;border:3px solid #58394c33;border-top-color:#58394c;animation:wSpin 1s linear infinite}
+@keyframes wSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.wBusy p:after{animation:none}}
+
+.wHero{background:#fff;border-radius:22px;padding:10px;display:grid;place-items:center}
+.wHero img{width:100%;max-height:340px;object-fit:contain;display:block}
+.wHero .noimg{width:100%;aspect-ratio:16/9;gap:6px;opacity:.7}
+.wPhotoBtn{justify-self:center;min-height:44px}
+.wNote{background:#ffe9c9;border-radius:14px;padding:10px 14px;font-size:14px}
+.wList{background:#fff9;border:1px solid #fff;border-radius:20px;overflow:hidden}
+.wRow{width:100%;min-height:54px;border-radius:0;justify-content:space-between;gap:12px;padding:10px 16px;text-align:left;border-bottom:1px solid #58394c1a}
+.wRow:last-child{border-bottom:0}.wRow>span:first-child{flex:none;opacity:.75}
+.wRow .wVal{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;text-align:right;min-width:0;overflow-wrap:anywhere}
+.wRow .wVal em{font-style:normal}.wRow i{font-style:normal;font-size:22px;opacity:.5;line-height:1}
+.wSw{display:inline-block;flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0002}.wSw.sq{border-radius:8px;width:34px;height:34px}
+.wForm{display:grid;gap:12px;padding:14px 16px}.wForm label{font-size:14px}.wForm input,.wForm textarea{margin-top:4px;font-size:16px}.wForm textarea{height:84px}
+.wTwo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wMore{background:#fff9;border:1px solid #fff;border-radius:20px;padding:4px 16px 14px}.wMore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.wMore:not([open]){padding-bottom:4px}
+
+.wGroup h3{font-size:15px;font-weight:600;margin:14px 0 4px}
+.wOpt{width:100%;min-height:50px;justify-content:flex-start;gap:12px;border-radius:14px;text-align:left;padding:8px 10px}
+.wOpt>span:nth-last-child(2){flex:1}
+.wTick{width:28px;height:28px;border-radius:50%;border:2px solid #58394c55;display:grid;place-items:center;color:transparent;flex:none}
+.wTick svg{width:16px;height:16px}
+.wOpt[aria-pressed=true] .wTick{background:#392835;border-color:#392835;color:#fff}
+.wOpt[hidden],.wGroup[hidden],.catalog [hidden]{display:none}
+.wColors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 10px;justify-items:center;padding:6px 0}
+.wColors .wOpt{width:44px;min-height:0;height:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0002}
+.wColors .wOpt[aria-pressed=true]{box-shadow:0 0 0 3px #392835}
+.wDone{position:sticky;bottom:-25px;background:#fff5f1;padding:12px 0;margin-bottom:-12px}.wDone button{min-height:46px}
+#wFind,#wSearch{font-size:16px}
+.wChips{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.wChips button{flex:none;min-height:40px;background:#fffcf582;border:1px solid #fff8;font-size:14px}.wChips .chosen{background:#58394ccf;color:#fff}
+.catalog small:empty{display:none}
