@@ -171,3 +171,9 @@ label small{font-weight:400}
 .sw[aria-pressed=true]{outline:3px solid var(--coral);outline-offset:2px}
 .chosen{display:flex;align-items:center;gap:12px}
 .chosen svg{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 0 0 1px #0003}
+
+.steps{margin:0;padding-left:22px;display:grid;gap:14px}
+.steps li::marker{font-weight:700}
+.steps form{margin-top:8px}
+.steps textarea{margin-top:8px;font-size:13px}
+a.btn{text-decoration:none;color:inherit}

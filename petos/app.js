@@ -112,8 +112,10 @@ const img = ref => !ref ? '' : String(ref).startsWith('data:image/') ? ref : '/_
 const ava = p => p?.photo ? `<img class="ava" src="${esc(img(p.photo))}" alt="">` : `<span class="ava">${drawPet(p)}</span>`
 
 // ---------- состояние и хранение ----------
+// Имя Telegram-бота по умолчанию (без @). Пока пусто — владелец вводит его сам в окне подключения.
+const BOT_DEFAULT = ''
 const LS = 'petos-v1'
-const blank = () => ({ v: 1, owner: { name: '', phone: '', channel: 'sms', verified: false }, pets: [], cur: null, days: {}, health: [], moments: [], walking: null })
+const blank = () => ({ v: 1, owner: { name: '', phone: '', channel: 'telegram', verified: false, bot: BOT_DEFAULT }, pets: [], cur: null, days: {}, health: [], moments: [], walking: null })
 let S = blank(), caps = {}, remote = null, saveTimer, route = 'today'
 const use = n => window.claude?.use ? Promise.race([window.claude.use(n).catch(() => null), new Promise(r => setTimeout(() => r(null), 12000))]) : Promise.resolve(null)
 
@@ -214,6 +216,7 @@ function viewHealth() {
     <div class="card"><div class="row between"><h2>Запланировано</h2><button class="round" aria-label="Добавить процедуру" data-act="addHealth">+</button></div>
       ${list.map(h => `<div class="item"><div><b>${esc(h.title)}</b><br><small>${[h.kind !== h.title ? esc(h.kind) : '', h.every ? 'каждые ' + h.every + ' ' + plural(h.every, 'день', 'дня', 'дней') : ''].filter(Boolean).join(' · ')}</small></div>${dueTag(h.due)}<button class="btn small" data-hdone="${esc(h.id)}">Готово</button><button class="mini" aria-label="Изменить" data-hedit="${esc(h.id)}">${ic('pen')}</button></div>`).join('') || '<button class="empty" data-act="addHealth">Добавь прививку, обработку или визит к врачу</button>'}
       ${list.length ? '<button class="btn ghost" data-act="ics">Добавить напоминания в календарь</button>' : ''}
+      ${S.owner.synced && S.owner.synced !== syncMark() ? '<div class="item"><div><small>Процедуры изменились. Бот в Telegram узнает о них, когда ты обновишь данные.</small></div><button class="btn small" data-act="telegram">Обновить</button></div>' : !S.owner.synced && list.length ? '<button class="link" data-act="telegram" style="justify-self:start">Получать напоминания в Telegram</button>' : ''}
     </div>
     <div class="card"><div class="row between"><h2>Вес</h2><button class="round" aria-label="Записать вес" data-act="addWeight">+</button></div>
       ${w.length > 1 ? '<svg class="chart" id="chart" role="img" aria-label="График веса"></svg>' : ''}
@@ -256,6 +259,7 @@ function viewPet() {
   <div class="card"><h2>Профиль питомца</h2>${[['Кличка', p.name], ['Вид', SPECIES[p.species]], ['Порода', p.breed], ['Окрас', p.color], ['Дата рождения', p.birth ? fmt(p.birth, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], ['Чип', p.chip], ['Ветклиника', p.vet], ['Особенности', p.notes]].filter(x => x[1]).map(([a, b]) => `<div class="item"><small style="width:7.5em">${a}</small><div>${esc(b)}</div></div>`).join('')}
     <div class="row"><button class="btn" data-act="editPet">Изменить</button><button class="btn ghost" data-act="photo">${p.photo ? 'Сменить фото' : 'Добавить фото'}</button></div></div>
   <div class="card"><h2>Владелец</h2><form id="ownerForm">${ownerFields(S.owner)}<button class="btn">Сохранить</button></form>
+    <div class="item"><div><b>Уведомления в Telegram</b><br><small>${S.owner.verified ? 'Номер подтверждён, напоминания приходят в чат с ботом.' : S.owner.synced ? 'Данные отправлены боту, номер ещё не подтверждён.' : 'Не подключены.'}</small></div><button class="btn main" data-act="telegram">${S.owner.synced ? 'Обновить' : 'Подключить'}</button></div>
     <small>Питомцев в PetOS: ${S.pets.length}. Переключайся между ними вверху экрана.</small></div>
   <div class="card"><h2>Данные</h2><p>Скачай копию, чтобы перенести данные на другое устройство или потом подключить к Life OS.</p>
     <div class="row"><button class="btn" data-act="backup">Сохранить копию</button><button class="btn ghost" data-act="restore">Восстановить из копии</button></div>
@@ -267,8 +271,8 @@ const CHANNELS = { sms: 'СМС', telegram: 'Telegram' }
 const ownerFields = o => `<label>Имя владельца<input id="oName" maxlength="40" required autocomplete="name" value="${esc(o.name)}"></label>
   <div class="two"><label>Телефон владельца<input id="oPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required pattern="\\+?[0-9 \\(\\)\\-]{10,20}" placeholder="+7 900 000-00-00" value="${esc(o.phone)}"></label>
   <label>Куда присылать уведомления<select id="oCh">${Object.entries(CHANNELS).map(([k, v]) => `<option value="${k}" ${o.channel === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-  <small>Номер пока не подтверждён: код по СМС или в Telegram и сами уведомления заработают, когда к PetOS подключат сервер рассылки. Сейчас номер просто сохраняется в профиле.</small>`
-function readOwner() { const phone = $('#oPhone').value.trim(); if (phone !== S.owner.phone) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }) }
+  <small>${o.verified ? 'Номер подтверждён через Telegram.' : 'Подтвердить номер и включить напоминания можно после регистрации: Профиль → Уведомления в Telegram. Рассылка по СМС пока не работает.'}</small>`
+function readOwner() { const phone = $('#oPhone').value.trim(); if (phone.replace(/\D/g, '').slice(-10) !== S.owner.phone.replace(/\D/g, '').slice(-10)) S.owner.verified = false; Object.assign(S.owner, { name: $('#oName').value.trim(), phone, channel: $('#oCh').value }) }
 
 // Поля питомца: общие для регистрации и профиля. Порода и окрас перерисовываются при смене вида и породы.
 function petFields(p, full) {
@@ -471,6 +475,58 @@ function ask() {
   }
 }
 
+// ---------- Telegram-бот ----------
+// Страница не может обращаться к боту по сети, поэтому данные передаёт сам владелец:
+// копирует строку «PETOS1.…» и вставляет её в чат. Формат разбирает petos/bot/bot.js.
+const b64u = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const botItems = () => S.health.filter(h => h.due && S.pets.some(p => p.id === h.pet)).sort((a, b) => a.due.localeCompare(b.due)).map(h => [S.pets.findIndex(p => p.id === h.pet), h.title, h.due, h.every || 0, h.id])
+const syncMark = () => { let x = 5381; for (const ch of JSON.stringify([botItems(), S.pets.map(p => [p.name, p.birth]), S.owner.phone])) x = (x * 33 ^ ch.charCodeAt(0)) >>> 0; return String(x) }
+function botPayload() {
+  const o = S.owner, items = botItems()
+  o.nonce ||= Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
+  let tz = 'UTC'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { }
+  const make = () => 'PETOS1.' + b64u(JSON.stringify({ v: 1, n: o.nonce, o: o.name, p: o.phone.replace(/\D/g, ''), tz, pets: S.pets.map(p => ({ n: p.name, b: p.birth || '' })), h: items }))
+  let text = make()
+  while (text.length > 3800 && items.length) { items.pop(); text = make() }   // сообщение в Telegram — не длиннее 4096 знаков
+  return text
+}
+async function botCode() {
+  const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(S.owner.nonce + ':' + S.owner.phone.replace(/\D/g, '').slice(-10)))), b => b.toString(16).padStart(2, '0')).join('')
+  return String(parseInt(hex.slice(0, 8), 16) % 1e6).padStart(6, '0')
+}
+function telegram() {
+  const o = S.owner, clean = v => (/^(?:https?:\/\/)?(?:t\.me\/|@)?([A-Za-z0-9_]{5,32})\/?$/.exec(v.trim()) || [])[1] || ''
+  open('Уведомления в Telegram', `<div class="stack">
+  <p>Бот напомнит о процедурах за неделю, за день и в нужный день, а заодно подтвердит твой номер.</p>
+  <label>Имя бота<input id="tgBot" maxlength="60" placeholder="@имя_бота" value="${o.bot ? '@' + esc(o.bot) : ''}"></label>
+  <ol class="steps">
+    <li><a id="tgLink" class="btn ghost" target="_blank" rel="noopener">Открыть бота</a><br><small>В Telegram нажми «Запустить».</small></li>
+    <li><button type="button" class="btn main" id="tgCopy">Скопировать данные для бота</button><br><small>Вставь скопированное сообщением в чат с ботом.</small><textarea id="tgDump" hidden readonly aria-label="Данные для бота"></textarea></li>
+    <li>В чате нажми «Подтвердить номер». Бот пришлёт код из шести цифр.<form id="tgForm" class="row"><input id="tgCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="Код" style="flex:1 1 120px"><button class="btn">Подтвердить</button></form></li>
+  </ol>
+  <p id="tgMsg" class="muted" aria-live="polite">${o.verified ? 'Номер ' + esc(o.phone) + ' подтверждён.' : ''}</p>
+  <small>PetOS не может сам связаться с ботом. Когда добавишь или изменишь процедуры, скопируй данные и отправь их боту ещё раз.</small></div>`)
+  const link = () => { const n = clean($('#tgBot').value), a = $('#tgLink'); if (n) a.href = 'https://t.me/' + n; else a.removeAttribute('href'); a.style.opacity = n ? 1 : .5; return n }
+  link()
+  $('#tgBot').oninput = () => { const n = link(); if (n !== o.bot) { o.bot = n; save() } }
+  $('#tgLink').onclick = e => { if (!link()) { e.preventDefault(); $('#tgMsg').textContent = 'Сначала впиши имя бота, например @my_petos_bot.' } }
+  $('#tgCopy').onclick = () => {
+    if (!o.phone) { $('#tgMsg').textContent = 'Сначала укажи телефон в профиле.'; return }
+    const text = botPayload(), ok = () => { $('#tgMsg').textContent = 'Скопировано. Теперь вставь это в чат с ботом.' }
+    const manual = () => { const t = $('#tgDump'); t.hidden = false; t.value = text; t.select(); $('#tgMsg').textContent = 'Выдели текст в поле, скопируй и вставь в чат с ботом.' }
+    o.synced = syncMark(); save()
+    try { navigator.clipboard.writeText(text).then(ok, manual) } catch { manual() }
+  }
+  $('#tgForm').onsubmit = async e => {
+    e.preventDefault()
+    if (!o.nonce) { $('#tgMsg').textContent = 'Сначала скопируй данные и отправь их боту.'; return }
+    try {
+      if ($('#tgCode').value.trim() !== await botCode()) { $('#tgMsg').textContent = 'Код не подошёл. Проверь, что бот получил последние скопированные данные.'; return }
+      o.verified = true; o.channel = 'telegram'; box.close(); commit(); toast('Номер подтверждён')
+    } catch { $('#tgMsg').textContent = 'В этом окне не получилось проверить код.' }
+  }
+}
+
 // Файлы: календарь .ics и резервная копия JSON.
 async function deliver(filename, data, mime) {
   if (caps.downloads) { try { await caps.downloads.save({ filename, data, mimeType: mime }); return toast('Файл готов') } catch { } }
@@ -495,7 +551,7 @@ setInterval(() => { const el = $('#timer'); if (!el || !S.walking) return; const
 
 // ---------- события ----------
 const actions = {
-  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore,
+  newPet: () => editPet('add'), editPet: () => editPet(false), editCare, addWalk: () => addWalk(), note, addHealth: () => healthForm(), addWeight, photo, addMoment: () => addMoment(), ask, ics, restore, telegram,
   startWalk: () => { S.walking = { pet: pet().id, start: Date.now() }; commit() },
   cancelWalk: () => { S.walking = null; commit() },
   stopWalk: () => { const w = S.walking, m = Math.max(1, Math.round((Date.now() - w.start) / 6e4)), t = new Date(w.start), p = S.pets.find(x => x.id === w.pet) || pet(); S.walking = null; const d = dayOf(iso(t), p); d.walks.push({ min: m, t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }); commit(); toast('Прогулка ' + m + ' мин записана') },
