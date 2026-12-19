@@ -1,0 +1,42 @@
+.dna2 .intro>.row:first-child{align-items:center}
+.dna2 .intro>.row:first-child .soft{padding:8px 16px}
+.dnaRow{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;padding:14px!important;border-radius:22px!important;background:#fff9;border:1px solid #fff;width:100%}
+.dnaRow>b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#efe1ef,#d8d1ed);font-size:17px}
+.dnaRow.done>b{background:linear-gradient(135deg,#694b5a,#50364b);color:#fff}
+.dnaRow,.dnaRow *{color:#3a2433}.dnaRow.done>b{color:#fff}.dnaRow>span{display:grid;gap:2px}.dnaRow .t{font-size:18px;font-weight:600}.dnaRow small{opacity:.75}
+.dnaRow i{font-style:normal;font-size:14px;padding:8px 14px;border-radius:20px;background:#fff}
+.vibes{display:grid;gap:8px}.vibes>div{display:flex;flex-wrap:wrap;gap:8px}
+.vibes button{background:#fff9;border:1px solid #fff}.vibes button[aria-pressed=true]{background:linear-gradient(135deg,#694b5ae6,#50364bed);color:#fff}
+.dnaPrivacy{opacity:.8;line-height:1.5}.link{padding:0!important;text-decoration:underline;font-size:inherit!important;background:none!important;color:inherit}
+.dnaSum,.dnaCard{display:grid;gap:8px}.dnaSum{padding:16px;border-radius:22px;background:#fff9}
+.dnaSum p,.dnaCard p{margin:0}.dnaSum small,.dnaCard p small{display:block;opacity:.7;font-size:13px}
+.dnaCard ul,.dnaSum ul,.dna2 ul{margin:4px 0 0;padding-left:20px;display:grid;gap:4px}
+.sw{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #0001;box-shadow:inset 0 1px 2px #fff6}
+.sw.big{width:54px;height:54px;border-radius:18px}
+.pal{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.pal span{display:grid;justify-items:center;gap:4px;width:62px;text-align:center}.pal em{font-style:normal;font-size:11px;line-height:1.2}
+.pal.soft{opacity:.85}.pal.mini{gap:6px;margin:0}
+.drapes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.drape{padding:14% !important;border-radius:24px!important;aspect-ratio:3/4;display:block!important}
+.drape img{width:100%;height:100%;object-fit:cover;object-position:center 30%;border-radius:50% 50% 46% 46%;display:block}
+.seg{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.seg legend{font-weight:600;margin-bottom:8px;padding:0}
+.seg label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:11px 14px;border-radius:16px;background:#fff9;border:1px solid #fff;cursor:pointer}
+.seg label:has(input:checked){background:#fff;box-shadow:0 0 0 2px #8b5a78}
+.seg input{appearance:auto;-webkit-appearance:radio;width:18px!important;height:18px!important;min-height:0!important;margin:0!important;padding:0!important;accent-color:#6d4763;flex:none;box-shadow:none;border:0;background:none}
+.note{opacity:.85}.wait{display:flex;gap:10px;align-items:center}
+.spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:dspin .8s linear infinite}
+@keyframes dspin{to{transform:rotate(360deg)}}
+
+.pal .sw,.pal.mini .sw{flex:none!important;width:22px!important;height:22px!important;padding:0!important}.pal .sw.big{width:54px!important;height:54px!important}
+.dnaCard .row{align-items:center}
+.cfit{font-style:normal;font-size:12px;margin-left:4px;white-space:nowrap}.cfit.good{color:#4f7a5a}.cfit.bad{color:#a8434f}
+.cnote{margin:8px 0 0;font-size:14px;line-height:1.35}.cnote.good{color:#4f6e58}.cnote.bad{color:#9a3d4a}
+.look .cnote{margin:0 0 10px}
+.hexBox{display:grid;grid-template-columns:auto 56px minmax(0,1fr);align-items:center;gap:10px}
+.hexBox .hexOn{display:flex!important;flex-direction:row!important;gap:8px;align-items:center}
+.hexBox .hexOn input{width:18px!important;height:18px!important;min-height:0!important;margin:0!important;padding:0!important;flex:none}
+.hexBox input[type=color]{width:56px!important;height:40px!important;padding:2px!important;border-radius:12px;margin:0!important}
+.hexBox .pal{grid-column:1/-1}.hexBox .pal .sw{padding:0!important;border-radius:50%!important;min-height:0!important}
+.hexBox small{grid-column:1/-1}
+#buyhex{height:46px!important;padding:3px!important;border-radius:14px}

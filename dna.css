@@ -1,0 +1,16 @@
+#dna details,#resultDNA:not(:empty),#accepted:not(:empty){border-radius:18px;background:#fff9;padding:16px;margin-bottom:12px}
+#dna summary{cursor:pointer;font-size:16px;font-weight:500}#dna fieldset{margin:19px 0 0;padding:0;border:0;min-width:0}#dna legend{margin-bottom:8px;font-weight:500}#dna fieldset label{display:inline-flex;align-items:center;padding:9px 13px;border:1px solid #d6bdcd;border-radius:20px;margin:0 4px 7px 0;font-size:14px;cursor:pointer;background:#fff9}#dna input[type=radio]{appearance:none;position:absolute;opacity:0;width:1px;height:1px}#dna label:has(:checked[type=radio]){background:#664859;color:white}#dna label:focus-within{outline:2px solid #bb729a}#dna p,#dna .fields,#dna h2,#dna details>label,#dna .primary{margin-top:12px}#dna small{display:block;color:#614656;font-size:14px}#accepted button{background:#fff8}#dna input[type=file]{font-size:14px}#dna button:disabled{opacity:.6}#dna summary::marker{color:#965e7b}
+#dna{display:grid;gap:16px;min-width:0}#dna h1{font-size:clamp(30px,5vw,39px)}#dna details,#dna fieldset,#dna p,#dna h2,#dna h1{margin:0}#dna details p,#resultDNA p,.summaryFit p{margin:10px 0!important}#dna fieldset label{line-height:1.28;text-align:left;cursor:pointer}#dna legend{font-weight:600;line-height:1.3}#dna fieldset input{pointer-events:none}#dna .sizes{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}#dna .sizes label:last-child{grid-column:span 2}#dna .sizes span{display:block;position:relative}#dna .sizes small{position:absolute;right:13px;top:20px;pointer-events:none}#dna .sizes input{padding-right:36px;appearance:textfield;-moz-appearance:textfield}#dna input::-webkit-inner-spin-button{appearance:none}#skip{font-weight:600;background:#fffc;border:1px solid #86587370;color:#673548;padding:10px 17px}#dna #resultDNA,.summaryFit{padding:16px;background:#fff9;border-radius:17px;margin:0}#resultDNA h2,.summaryFit h3{margin-top:7px}.intro:has(#dna){gap:13px}#dna .method{font-size:14px}#dna small{line-height:1.35}
+#portraitCanvas{display:block;max-height:49vh;max-width:100%;margin:12px auto;border-radius:14px;touch-action:manipulation}
+.photoNote{padding:18px;border-radius:18px;background:#fffc;margin-top:16px}
+#dna .photoNote p{margin:8px 0 12px}
+#dna #pickPhoto,#photoWork .primary{margin:0}
+#photoWork button{font-size:14px;padding:12px}
+#photoWork .summaryFit{margin-top:14px}
+.fitGuide+.fitGuide{border-top:1px solid #ac809355;margin-top:20px;padding-top:18px}
+.fitGuide h3,.summaryFit h3{line-height:1.15;overflow-wrap:anywhere}
+.outfitIdea{background:#f3e3e7;padding:15px;border-radius:15px;margin:14px 0}
+#dna #moreFit .sizes label:last-child{grid-column:auto}
+#moreFit .sizes{margin-top:16px}
+#dna #lenError{color:#8e3046}
+#photoWork .row{flex-wrap:wrap;gap:6px}
