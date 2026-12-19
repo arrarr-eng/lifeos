@@ -36,25 +36,62 @@ const IDEAS = {
 const furs = ['#c98b4f', '#2b2622', '#e9e2d4', '#8a8f96', '#e0a253', '#7a4a2c']
 const coatText = c => { if (!c?.col) return ''; if (c.col === CAT_WHITE) return c.col; const w = c.white && c.white !== CAT_NO_WHITE ? c.white.split(' (')[0].toLowerCase() : ''; return [c.col, c.pat && c.pat !== CAT_SOLID ? c.pat.toLowerCase() : '', c.tone && c.tone !== CAT_NO_TONE ? c.tone.toLowerCase() : '', w].filter(Boolean).join(', ') }
 // Цвет шерсти для рисунка по названию окраса: первое совпадение по ключевому слову.
-const COAT_HEX = [[/голубо-крем/, '#8a8f96'], [/лилово-череп/, '#b9a9a6'], [/шоколадно-череп/, '#6b4226'], [/череп|торти/, '#2b2622'], [/бел|снежн/, '#f6f3ec'], [/серебр/, '#c9ccd1'], [/золот|персик/, '#dba45c'], [/чёрн|сил-|соболин|угольн/, '#2b2622'], [/голуб|блю|дымчат/, '#8a8f96'], [/лилов|лайлак|платин/, '#b9a9a6'], [/циннамон|соррель/, '#b5673a'], [/фавн|шампань|сепия/, '#d9b99a'], [/рыж|красн|ред-/, '#e0873a'], [/крем/, '#eed3a6'], [/шокол/, '#6b4226'], [/коричн|бронз|табач|дикий|натуральн/, '#a8794a']]
+const COAT_HEX = [[/голубо-крем/, '#8a8f96'], [/лилово-череп/, '#b9a9a6'], [/шоколадно-череп/, '#6b4226'], [/череп|торти/, '#2b2622'], [/снежн/, '#c9a57e'], [/бел/, '#f6f3ec'], [/серебр|чёрн|сил-|соболин|угольн/, '#2b2622'], [/золот/, '#8a5a2b'], [/персик/, '#dba45c'], [/голуб|блю|дымчат/, '#8a8f96'], [/лилов|лайлак|платин/, '#b9a9a6'], [/циннамон|соррель/, '#b5673a'], [/фавн|шампань|сепия/, '#d9b99a'], [/рыж|красн|ред-/, '#e0873a'], [/крем/, '#eed3a6'], [/шокол/, '#6b4226'], [/коричн|бронз|табач|дикий|натуральн/, '#a8794a']]
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('') }
+const lum = h => { const [r, g, b] = rgb(h); return (r * .3 + g * .59 + b * .11) / 255 }
+// Разбирает окрас на то, что нужно для рисунка: цвета, тип рисунка, пойнты, пятна, сколько белого (0–4).
+function coatPaint(c) {
+  if (c.col === CAT_WHITE) return { base: '#f6f3ec', body: '#f6f3ec', mark: '#f6f3ec', white: 0, plain: true }
+  const name = (c.col || '').toLowerCase(), all = name + ' ' + (c.pat || '').toLowerCase(), tone = all + ' ' + (c.tone || '').toLowerCase()
+  const base = (COAT_HEX.find(x => x[0].test(name)) || [0, '#a8794a'])[1]
+  const kind = /розетк/.test(all) ? 'rosette' : /мрамор/.test(all) ? 'classic' : /пятнист/.test(all) ? 'spotted' : /тикир|гризли|агути|роан/.test(all) ? 'ticked' : /полосат|табби|линкс/.test(all) ? 'mackerel' : ''
+  const snow = /снежн/.test(name), point = /пойнт|линкс|минк|сепия/.test(all) && !/агути/.test(name) && !snow, depth = /минк/.test(all) ? .5 : /сепия/.test(all) ? .78 : 0
+  const shaded = /затуш|шиншилл/.test(all), silver = /серебр/.test(tone), gold = /золот/.test(tone), flat = !kind && !shaded && !point
+  const light = silver ? '#e3e5e8' : gold ? '#e6b76c' : ''
+  const body = snow ? mix('#f4ecdd', base, /минк/.test(name) ? .3 : /сепия/.test(name) ? .5 : .1) : point ? mix('#f1e6d3', base, depth) : flat ? (gold ? mix(base, '#e6b76c', .45) : base) : light || (shaded ? '#f1ede4' : mix(base, '#ecd9b8', .6))
+  const w = c.white || '', white = !w || /^(без|колорпойнт)/i.test(w) ? 0 : /ван/i.test(w) ? 4 : /арлекин/i.test(w) ? 3 : /биколор/i.test(w) ? 2 : 1
+  return { base, body, mark: lum(base) < .25 ? base : mix(base, '#1d1b16', .3), kind, point, shaded, white, smoke: /дымчат/.test(all) || flat && silver, tortie: /череп|торти|голубо-крем/.test(name), patch: /голубо|лилово/.test(name) ? '#eed3a6' : '#e0873a' }
+}
+// Квадратик-образец шерсти 40×40
+function swatch(c) {
+  const P = coatPaint(c), m = P.mark, spot = P.kind ? mix(P.body, m, .4) : P.base
+  let s = `<rect width="40" height="40" fill="${P.body}"/>`
+  if (P.shaded) s += `<rect width="40" height="9" fill="${P.base}"/><rect y="9" width="40" height="7" fill="${P.base}" opacity=".4"/>`
+  if (P.smoke) s += '<rect y="27" width="40" height="13" fill="#fff" opacity=".8"/><rect y="20" width="40" height="7" fill="#fff" opacity=".4"/>'
+  if (P.tortie && !P.point) s += `<ellipse cx="29" cy="9" rx="12" ry="9" fill="${P.patch}"/><ellipse cx="8" cy="29" rx="10" ry="8" fill="${P.patch}"/><ellipse cx="31" cy="35" rx="7" ry="5" fill="${P.patch}"/>`
+  if (!P.point) s += {
+    mackerel: [4, 12, 20, 28, 36].map(x => `<path d="M${x} -2q5 22 0 44" stroke="${m}" stroke-width="3" fill="none"/>`).join(''),
+    classic: `<circle cx="20" cy="20" r="4.5" fill="${m}"/><circle cx="20" cy="20" r="11" fill="none" stroke="${m}" stroke-width="3.5"/><circle cx="20" cy="20" r="19.5" fill="none" stroke="${m}" stroke-width="3.5"/>`,
+    spotted: [[7, 7], [21, 5], [34, 11], [13, 19], [27, 22], [6, 31], [19, 34], [34, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${m}"/>`).join(''),
+    rosette: [[9, 9], [28, 8], [18, 22], [34, 26], [8, 33], [25, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4" fill="${mix(P.body, m, .35)}" stroke="${m}" stroke-width="2.2"/>`).join(''),
+    ticked: `<path d="${Array.from({ length: 36 }, (_, i) => `M${i % 6 * 7 + 2 + (i / 6 | 0) % 2 * 3} ${(i / 6 | 0) * 7 + 2}v3`).join('')}" stroke="${m}" stroke-width="1.7" stroke-opacity=".75"/>`
+  }[P.kind] || ''
+  if (P.point) s += `<circle cx="2" cy="2" r="19" fill="${P.base}"/><circle cx="40" cy="40" r="13" fill="${P.base}"/>${P.tortie ? `<circle cx="10" cy="6" r="6" fill="${P.patch}"/>` : ''}${P.kind ? '<path d="M2 7l13 3M2 14l9 2M7 2l3 12" stroke="#f1e6d3" stroke-width="2"/>' : ''}`
+  if (P.white === 1) s += '<circle cx="20" cy="47" r="16" fill="#fff"/>'
+  if (P.white === 2) s += '<path d="M0 40L40 6V40Z" fill="#fff"/>'
+  if (P.white === 3) s += `<rect width="40" height="40" fill="#fff"/><ellipse cx="9" cy="9" rx="11" ry="9" fill="${spot}"/><ellipse cx="29" cy="28" rx="9" ry="8" fill="${P.tortie ? P.patch : spot}"/><circle cx="34" cy="6" r="4" fill="${spot}"/>`
+  if (P.white === 4) s += `<rect width="40" height="40" fill="#fff"/><ellipse cx="35" cy="4" rx="12" ry="8" fill="${spot}"/>${P.tortie ? `<circle cx="4" cy="4" r="6" fill="${P.patch}"/>` : ''}`
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">${s}</svg>`
+}
 function drawCat(p, big) {
-  const c = p.coat || {}, name = (c.col || '').toLowerCase(), all = (name + ' ' + (c.pat || '')).toLowerCase(), ink = '#1d1b16'
-  const f = c.col ? (COAT_HEX.find(x => x[0].test(name)) || [0, '#a8794a'])[1] : p.fur || '#c98b4f'
-  const point = /пойнт|линкс|минк/.test(all), tortie = /череп|торти|голубо-крем/.test(name), tabby = /табби|линкс|розетк|пятнист|мрамор|полосат|гризли/.test(all)
-  const white = c.white && !/^(без|колорпойнт)/i.test(c.white), much = white && !/немного|носочки|перчатк/i.test(c.white)
-  const face = point ? '#f1e6d3' : f, dark = ['#2b2622', '#6b4226'].includes(point ? '' : f), line = dark ? '#f4ead8' : ink, id = 'c' + uid()
-  const patch = /голубо|лилово/.test(name) ? '#eed3a6' : '#e0873a', eye = point ? '#7cc3ee' : '#d9ea4f'
+  const c = p.coat || {}, ink = '#1d1b16', id = 'c' + uid(), fur = p.fur || '#c98b4f'
+  const P = c.col ? coatPaint(c) : { base: fur, body: fur, mark: ink, white: 0 }
+  const most = P.white >= 3, cap = P.kind ? P.body : P.base, face = most ? '#fff' : P.body, ear = most ? cap : P.point ? P.base : P.body
+  const line = lum(P.white ? '#fff' : P.point ? P.base : face) < .3 ? '#f4ead8' : ink, eye = P.point ? '#7cc3ee' : '#d9ea4f'
   const s = 'stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"'
   return `<svg viewBox="0 ${big ? 0 : 10} 200 ${big ? 200 : 180}" aria-hidden="true"><defs><clipPath id="${id}"><ellipse cx="100" cy="100" rx="64" ry="58"/></clipPath></defs>
-  ${big ? `<path d="M48 202Q52 150 100 150Q148 150 152 202Z" fill="${face}" ${s}/>${white ? '<path d="M78 202Q82 160 100 156Q118 160 122 202Z" fill="#fff"/>' : ''}<rect x="64" y="160" width="72" height="11" rx="5" fill="#f2503c" ${s}/><circle cx="100" cy="178" r="8" fill="#e3f24c" stroke="${ink}" stroke-width="2"/>` : ''}
-  <path d="M40 70 46 18 86 48Z M160 70 154 18 114 48Z" fill="${f}" ${s}/><path d="M52 56 54 32 74 48Z M148 56 146 32 126 48Z" fill="#f3a9a0"/>
+  ${big ? `<path d="M48 202Q52 150 100 150Q148 150 152 202Z" fill="${face}" ${s}/>${P.white && !most ? '<path d="M78 202Q82 160 100 156Q118 160 122 202Z" fill="#fff"/>' : ''}<rect x="64" y="160" width="72" height="11" rx="5" fill="#f2503c" ${s}/><circle cx="100" cy="178" r="8" fill="#e3f24c" stroke="${ink}" stroke-width="2"/>` : ''}
+  <path d="M40 70 46 18 86 48Z M160 70 154 18 114 48Z" fill="${ear}" ${s}/><path d="M52 56 54 32 74 48Z M148 56 146 32 126 48Z" fill="#f3a9a0"/>
   <ellipse cx="100" cy="100" rx="64" ry="58" fill="${face}" ${s}/><g clip-path="url(#${id})">
-  ${point ? `<ellipse cx="100" cy="108" rx="40" ry="34" fill="${f}" opacity=".9"/>` : ''}
-  ${tortie ? `<path d="M100 40Q120 70 104 100Q96 130 120 160L170 160 170 40Z" fill="${patch}"/>` : ''}
-  ${tabby ? `<path d="M100 42v22M86 46l3 18M114 46l-3 18M38 92l18 4M40 106l16-1M162 92l-18 4M160 106l-16-1" stroke="${dark ? '#000' : ink}" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" fill="none"/>` : ''}
-  ${white ? `<ellipse cx="100" cy="126" rx="32" ry="24" fill="#fff"/>${much ? '<path d="M100 44 122 120H78Z" fill="#fff"/>' : ''}` : ''}</g>
+  ${P.shaded && !most ? `<ellipse cx="100" cy="42" rx="56" ry="18" fill="${P.base}" opacity=".55"/>` : ''}
+  ${P.point ? `<ellipse cx="100" cy="108" rx="40" ry="34" fill="${P.base}" opacity=".9"/>` : ''}
+  ${P.tortie && !P.point && !most ? `<path d="M100 40Q120 70 104 100Q96 130 120 160L170 160 170 40Z" fill="${P.patch}"/>` : ''}
+  ${P.kind && !P.point && !most ? `<path d="M100 42v22M86 46l3 18M114 46l-3 18M38 92l18 4M40 106l16-1M162 92l-18 4M160 106l-16-1" stroke="${P.mark}" stroke-width="5" stroke-linecap="round" fill="none"/>` : ''}
+  ${most ? `<path d="M30 36h62v38Q58 86 30 72Z" fill="${cap}"/><path d="M170 36h-62v38Q142 86 170 72Z" fill="${P.tortie ? P.patch : cap}"/>` : ''}
+  ${P.white && !most ? `<ellipse cx="100" cy="126" rx="32" ry="24" fill="#fff"/>${P.white === 2 ? '<path d="M100 44 122 120H78Z" fill="#fff"/>' : ''}` : ''}</g>
   <ellipse cx="78" cy="96" rx="10" ry="9" fill="${eye}" stroke="${ink}" stroke-width="2.5"/><ellipse cx="122" cy="96" rx="10" ry="9" fill="${eye}" stroke="${ink}" stroke-width="2.5"/><ellipse cx="78" cy="96" rx="3" ry="7" fill="${ink}"/><ellipse cx="122" cy="96" rx="3" ry="7" fill="${ink}"/>
-  <path d="M93 114h14l-7 8Z" fill="#e56b6b"/><path d="M100 122v6M100 128q-8 6-14 2M100 128q8 6 14 2" stroke="${white || point && dark ? ink : line}" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M93 114h14l-7 8Z" fill="#e56b6b"/><path d="M100 122v6M100 128q-8 6-14 2M100 128q8 6 14 2" stroke="${line}" stroke-width="3" fill="none" stroke-linecap="round"/>
   <path d="M60 116 26 110M60 124 28 128M140 116 174 110M140 124 172 128" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/></svg>`
 }
 function drawPet(p, big) {
@@ -250,34 +287,46 @@ function wirePet(p, onChange) {
   const coat = { ...(p.coat || {}) }
   const species = () => $('#pSpecies').value
   const LABELS = [['col', 'Окрас'], ['pat', 'Рисунок'], ['tone', 'Подтон'], ['white', 'Белые пятна']]
+  let common = []
   const draft = () => ({ species: species(), fur, coat: species() === 'cat' && coat.col ? coat : null })
   function drawBreed() {
     $('#breedBox').innerHTML = species() === 'cat'
       ? `<label>Порода<select id="pBreed" required><option value="">Выбери породу</option><option ${breed === CAT_NONE ? 'selected' : ''}>${CAT_NONE}</option>${names.map(b => `<option ${breed === b ? 'selected' : ''}>${b}</option>`).join('')}<option ${breed === CAT_OTHER ? 'selected' : ''}>${CAT_OTHER}</option></select></label>${breed === CAT_OTHER ? `<label>Название породы<input id="pBreedOther" maxlength="40" required value="${esc(other)}"></label>` : ''}`
       : `<label>Порода<input id="pBreed" maxlength="40" value="${esc(CAT_BREEDS[breed] ? '' : breed)}"></label>`
   }
-  function drawCoat(focus) {
+  function drawCoat() {
     const spec = species() === 'cat' ? CAT_BREEDS[breed] : null, el = $('#coatBox')
     if (species() !== 'cat') { el.innerHTML = `<label>Окрас на рисунке<div class="row">${furs.map(f => `<button type="button" class="ava" style="background:${f};width:40px;height:40px;${fur === f ? 'outline:3px solid var(--coral)' : ''}" aria-label="Окрас" data-fur="${f}"></button>`).join('')}</div></label>`; return onChange?.(draft()) }
     if (!spec) { el.innerHTML = '<small>Сначала выбери породу — от неё зависит список окрасов.</small>'; return onChange?.(draft()) }
     for (const [k] of LABELS) { const list = spec[k]; if (!list) delete coat[k]; else if (!list.includes(coat[k])) coat[k] = list.length === 1 || k !== 'col' ? list[0] : '' }
-    const white = coat.col === CAT_WHITE, shown = LABELS.filter(([k]) => spec[k] && (k === 'col' || !white))
-    const fixed = shown.filter(([k]) => spec[k].length === 1).map(([k]) => spec[k][0])
-    el.innerHTML = `<div class="two wide">${shown.filter(([k]) => spec[k].length > 1).map(([k, t]) => `<label>${t}<select id="coat-${k}" data-coat="${k}" ${k === 'col' ? 'required' : ''}>${k === 'col' ? '<option value="">Выбери окрас</option>' : ''}${spec[k].map(v => `<option ${coat[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}</div>
-    ${fixed.length ? `<small>У породы «${esc(breed)}» ${fixed.length === shown.length ? 'один окрас' : 'всегда'}: ${esc(fixed.join(', ').toLowerCase())}.</small>` : ''}
-    ${breed === CAT_NONE || breed === CAT_OTHER ? '<small>Доступны все окрасы, которые встречаются у домашних кошек: цвет, рисунок, подтон и белые пятна выбираются отдельно.</small>' : ''}`
-    if (focus) $('#' + focus)?.focus()
+    const white = coat.col === CAT_WHITE, shown = LABELS.filter(([k]) => spec[k] && (k === 'col' || !white && coat.col))
+    const tile = (c, attrs, name, on) => `<button type="button" class="sw" ${attrs} aria-pressed="${on}" aria-label="${esc(name)}" title="${esc(name)}">${swatch(c)}</button>`
+    // Частые окрасы одним нажатием — только те, что допустимы для породы
+    common = CAT_COMMON.map(c => ({ ...Object.fromEntries(LABELS.filter(([k]) => spec[k]).map(([k]) => [k, spec[k][0]])), ...c })).filter(c => LABELS.every(([k]) => !c[k] || spec[k]?.includes(c[k])))
+    if (spec.col.length < 6) common = []
+    const same = c => LABELS.every(([k]) => !spec[k] || c.col === CAT_WHITE && k !== 'col' || c[k] === coat[k])
+    el.innerHTML = `<div class="stack" role="group" aria-label="Окрас">${common.length ? `<div class="pick"><b>Частые окрасы</b><div class="sws">${common.map((c, i) => tile(c, `data-common="${i}"`, coatText(c), same(c))).join('')}</div></div>` : ''}
+    ${shown.filter(([k]) => spec[k].length > 1).map(([k, t]) => `<div class="pick"><b>${k === 'col' && common.length ? 'Или собери сам: цвет' : k === 'col' ? 'Окрас' : t}</b><div class="sws">${spec[k].map((v, i) => tile(k === 'white' ? { ...coat, white: v } : { ...coat, [k]: v, white: '' }, `data-coat="${k}" data-i="${i}"`, v, coat[k] === v)).join('')}</div></div>`).join('')}</div>
+    ${coat.col ? `<div class="chosen">${swatch(coat)}<span><small>${spec.col.length === 1 && shown.every(([k]) => spec[k].length === 1) ? 'У этой породы один окрас' : 'Выбран окрас'}</small><br><b>${esc(coatText(coat))}</b></span></div>` : '<small id="coatHint">Нажми на квадратик, похожий на шерсть твоей кошки.</small>'}`
     onChange?.(draft())
   }
   drawBreed(); drawCoat()
   $('#pSpecies').onchange = () => { breed = ''; drawBreed(); drawCoat() }
   $('#breedBox').addEventListener('change', e => { if (e.target.id !== 'pBreed') return; if (species() === 'cat') { breed = e.target.value; drawBreed(); drawCoat(); $('#pBreed').focus() } })
   $('#breedBox').addEventListener('input', e => { if (e.target.id === 'pBreedOther') other = e.target.value; else if (species() !== 'cat') breed = e.target.value })
-  $('#coatBox').addEventListener('change', e => { const k = e.target.dataset.coat; if (k) { coat[k] = e.target.value; drawCoat(e.target.id) } })
-  $('#coatBox').addEventListener('click', e => { const b = e.target.closest('[data-fur]'); if (b) { fur = b.dataset.fur; drawCoat() } })
+  $('#coatBox').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return
+    const d = b.dataset, sel = d.fur ? `[data-fur="${d.fur}"]` : d.common ? `[data-common="${d.common}"]` : `[data-coat="${d.coat}"][data-i="${d.i}"]`
+    if (d.fur) fur = d.fur
+    else if (d.common) Object.assign(coat, common[+d.common])
+    else if (d.coat) coat[d.coat] = CAT_BREEDS[breed][d.coat][+d.i]
+    else return
+    drawCoat(); $('#coatBox').querySelector(sel)?.focus()
+  })
   // Собирает значения формы в объект питомца
   return () => {
     const sp = species(), cat = sp === 'cat', white = coat.col === CAT_WHITE
+    if (cat && !coat.col) { toast('Выбери окрас кошки'); $('#coatBox').scrollIntoView({ block: 'center' }); $('#coatBox button')?.focus(); return null }
     const c = cat && coat.col ? Object.fromEntries(Object.entries(coat).filter(([k]) => k === 'col' || !white)) : null
     const out = { name: $('#pName').value.trim(), species: sp, sex: $('#pSex').value, birth: $('#pBirth').value, chip: $('#pChip').value.trim(), vet: $('#pVet').value.trim(), fur,
       breed: cat ? (breed === CAT_OTHER ? other.trim() : breed) : $('#pBreed').value.trim(), coat: c, color: coatText(c) }
@@ -298,7 +347,8 @@ function welcome() {
   const read = wirePet(p, d => { $('#wPic').innerHTML = drawPet(d, true) })
   $('#first').onsubmit = e => {
     e.preventDefault()
-    readOwner(); applyPet(p, read())
+    const d = read(); if (!d) return
+    readOwner(); applyPet(p, d)
     S.pets.push(p); S.cur = p.id; route = 'today'; commit(); scrollTo(0, 0); toast('Добро пожаловать в PetOS')
   }
 }
@@ -310,7 +360,8 @@ function editPet(isNew) {
   const read = wirePet(p)
   $('#petForm').onsubmit = e => {
     e.preventDefault()
-    applyPet(p, read())
+    const d = read(); if (!d) return
+    applyPet(p, d)
     if (isNew === 'add') { S.pets.push(p); S.cur = p.id; route = 'today' }
     box.close(); commit(); toast('Сохранено')
   }

@@ -3,7 +3,7 @@
 // Если списка нет, такой выбор для породы не показывается. Список из одного значения подставляется сам.
 const CAT_NONE = 'Беспородная (в том числе с улицы)', CAT_OTHER = 'Другая порода'
 const CAT_SOLID = 'Однотонный', CAT_NO_TONE = 'Без подтона', CAT_NO_WHITE = 'Без белого', CAT_WHITE = 'Белый'
-const CAT_BREEDS = (() => {
+const CAT_DATA = (() => {
   const bk = 'Чёрный', bl = 'Голубой (серый)', ch = 'Шоколадный', li = 'Лиловый', ci = 'Циннамон (корица)', fa = 'Фавн', rd = 'Рыжий (красный)', cr = 'Кремовый', wh = CAT_WHITE
   const to = 'Черепаховый (чёрно-рыжий)', bc = 'Голубо-кремовый', ct = 'Шоколадно-черепаховый', lt = 'Лилово-черепаховый'
   const BASIC = [bk, bl, rd, cr, wh, to, bc], ALLC = [bk, bl, ch, li, ci, fa, rd, cr, wh, to, bc, ct, lt]
@@ -25,7 +25,10 @@ const CAT_BREEDS = (() => {
   const BLUE = { col: ['Голубой (серый)'], pat: [CAT_SOLID] }
   const BURMA = { col: ['Соболиный (тёмно-коричневый)', 'Голубой', 'Шоколадный (шампань)', 'Лиловый (платина)', 'Красный', 'Кремовый', 'Черепаховый'], pat: ['Сепия'] }
 
-  return {
+  // Окрасы, которые встречаются чаще всего: показываются первыми, одним нажатием
+  const common = [{ col: bk }, { col: bk, white: WHITE[2] }, { col: bk, pat: TABBY[0] }, { col: bk, pat: TABBY[0], white: WHITE[2] }, { col: bk, pat: TABBY[1] }, { col: rd, pat: TABBY[0] }, { col: rd, pat: TABBY[0], white: WHITE[2] },
+    { col: to }, { col: to, white: WHITE[2] }, { col: bl }, { col: bl, white: WHITE[2] }, { col: bl, pat: TABBY[0] }, { col: wh }, { col: cr, pat: TABBY[0] }, { col: bk, pat: SMOKE }, { col: bk, pat: POINT }, { col: bk, white: WHITE[3] }]
+  const breeds = {
     [CAT_NONE]: ANY,
     [CAT_OTHER]: ANY,
     'Абиссинская': ABY,
@@ -110,4 +113,6 @@ const CAT_BREEDS = (() => {
     'Эльф': ANY,
     'Японский бобтейл': TRAD
   }
+  return { breeds, common }
 })()
+const CAT_BREEDS = CAT_DATA.breeds, CAT_COMMON = CAT_DATA.common
